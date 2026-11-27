@@ -15,7 +15,7 @@ vm.runInThisContext(fs.readFileSync(path.join(PKG, 'web', 'policy-sim.js'), 'utf
 const ort = require(path.join(PKG, 'web', 'vendor', 'ort', 'ort.wasm.min.js')); ort.env.wasm.wasmPaths = pathToFileURL(path.join(PKG, 'web', 'vendor', 'ort')) + '/'; ort.env.wasm.numThreads = 1; globalThis.ort = ort;
 const S = globalThis.MJSIM, POL = S.pol;
 await S.load(); S.reset();
-POL.sess = await ort.InferenceSession.create(new Uint8Array(fs.readFileSync(onnxPath))); POL.on = true; POL.ref = null; POL.cmd = E.cmd; S.reset();
+POL.sess = await ort.InferenceSession.create(new Uint8Array(fs.readFileSync(onnxPath))); POL.nobs = POL.sess.inputMetadata[0].shape[1]; POL.on = true;   // 68 or 74 POL.ref = null; POL.cmd = E.cmd; S.reset();
 const m = S.m, d = S.d; let worst = 0;
 for (let t = 0; t < E.steps; t++) {
   await S.polControl();

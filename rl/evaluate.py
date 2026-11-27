@@ -1,7 +1,7 @@
 """Strict policy evaluation (CPU). The training-time eval only reports survival, which saturates (even the untrained baseline survives),
 so this measures what actually differs:
   clean : n episodes without pushes  -> survival rate, forward distance x, lateral drift |y|, mean / max tilt, mean torque
-  push  : a push of F newtons held for `--push-steps` x 0.02 s (default 5 = 0.1 s = one 100 ms control step) while moving, 4 directions x seeds,
+  push  : a push of F newtons held for `--push-steps` x 0.02 s (default 5 = 0.1 s = half of a 200 ms control step) while moving, 4 directions x seeds,
           for each F in --forces  -> survival rate per force, their mean (push_mean) and the force where survival crosses 50 % (push_f50)
   score : one number in 0..1 used by rl/autoloop.py to rank policies (see score()).
 Evaluation seeds are fixed (independent of the training seed) so scores of different policies are comparable.
@@ -28,7 +28,12 @@ def _init(model_path, task, ref):
         _G['model'] = PPO.load(model_path, device='cpu')
 
 
-def _csteps(push_steps): return max(1, int(np.ceil(push_steps * 0.02 / E.CTRL_DT - 1e-9)))   # --push-steps (x 0.02 s) -> control steps
+def _sec(x): return max(1, int(round(x / E.CTRL_DT)))                                      # seconds -> control steps (episode timing is in seconds, so it follows CTRL_DT)
+
+
+def _push(env, vec, push_steps):
+    """hit the base with `vec` N for push_steps x 0.02 s through the env's own push (exact duration inside the control step; a plain xfrc_applied would last whole control steps)"""
+    env.pvec = vec; env.pleft = push_steps * 0.02; env.since_push = 0
 
 
 def _env(seed):
@@ -37,14 +42,14 @@ def _env(seed):
 
 def _episode_getup(job):
     """get-up tasks: success = standing during the last 0.5 s; a push (force held nsteps control steps) hits the standing robot 0.6 s after the reference ends"""
-    seed, force, direc, nsteps = job; nsteps = _csteps(nsteps)
-    env = _env(seed); o, _ = env.reset(seed=seed); vec = np.array(DIRS[direc], float) * force; t_push = env.T + 6; stood, tq = [], []
+    seed, force, direc, nsteps = job
+    env = _env(seed); o, _ = env.reset(seed=seed); vec = np.array(DIRS[direc], float) * force; t_push = env.T + _sec(0.6); stood, tq = [], []
     for t in range(env.EP):
-        if force > 0 and t_push <= t < t_push + nsteps: env.d.xfrc_applied[1, :2] = vec
+        if force > 0 and t == t_push: _push(env, vec, nsteps)
         a = _G['model'].predict(o, deterministic=True)[0] if 'model' in _G else np.zeros(20)
         o, _, te, tr, _ = env.step(a); stood.append(env.standing()); tq.append(float(np.mean(np.abs(env.d.actuator_force[env.act]))))
         if tr: break
-    ok = all(stood[-5:]); i = len(stood)
+    ok = all(stood[-_sec(0.5):]); i = len(stood)
     if ok:
         while i > 0 and stood[i - 1]: i -= 1
     zz = env.d.xmat[1].reshape(3, 3)[2, 2]
@@ -53,18 +58,18 @@ def _episode_getup(job):
 
 def _episode(job):
     if _G['task'].startswith('getup'): return _episode_getup(job)
-    seed, force, direc, nsteps = job; nsteps = _csteps(nsteps)
+    seed, force, direc, nsteps = job
     walk = _G['task'] in ('walk', 'walk_ref')
     env = _env(seed)
     if _G['task'] == 'walk': env.cmd_fixed = (0.75 * E.CFG['cmd_vx'], 0.0, 0.0)
     o, _ = env.reset(seed=seed)
-    t_push, T = (60, 140) if walk else (20, 80)
-    if force <= 0: T = 200 if walk else 100
+    t_push, T = (_sec(6.0), _sec(14.0)) if walk else (_sec(2.0), _sec(8.0))          # push at 6 s (walk) / 2 s (stand); the run ends 8 s later
+    if force <= 0: T = _sec(20.0) if walk else _sec(10.0)
     vec = np.array(DIRS[direc], float) * force
     tilts, tq, fell = [], [], False; p0 = None; stepped = 0
     for t in range(T):
         if t == t_push: p0 = env.d.qpos[:2].copy()
-        if force > 0 and t_push <= t < t_push + nsteps: env.d.xfrc_applied[1, :2] = vec
+        if force > 0 and t == t_push: _push(env, vec, nsteps)
         a = _G['model'].predict(o, deterministic=True)[0] if 'model' in _G else np.zeros(20)
         o, _, te, tr, _ = env.step(a)
         if p0 is not None and t < t_push + E.RECOVER_STEPS: stepped += env.single > 0      # control steps with a foot in the air during the recovery window
@@ -84,7 +89,7 @@ def evaluate(model, task, ref, seeds=8, push_seeds=3, forces=FORCES, push_steps=
     per = len(R) // len(forces)
     surv = [float(np.mean([not r['fell'] for r in R[i * per:(i + 1) * per]])) for i in range(len(forces))]
     push = dict(forces=list(forces), steps=push_steps, survive=surv, mean=float(np.mean(surv)), f50=f50(forces, surv))
-    if not task.startswith('getup'):   # what the robot does after the push: how far the body ends up from where it was pushed (m, final minus at push) and how many control steps (0.1 s) of the 1.5 s after it had a foot in the air
+    if not task.startswith('getup'):   # what the robot does after the push: how far the body ends up from where it was pushed (m, final minus at push) and how many control steps (CTRL_DT) of the 1.6 s after it had a foot in the air
         push['disp'] = [float(np.mean([r['disp'] for r in R[i * per:(i + 1) * per]])) for i in range(len(forces))]
         push['stepped'] = [float(np.mean([r['steps'] for r in R[i * per:(i + 1) * per]])) for i in range(len(forces))]
     if task.startswith('getup'):
@@ -96,7 +101,7 @@ def evaluate(model, task, ref, seeds=8, push_seeds=3, forces=FORCES, push_steps=
     clean = dict(n=len(C), survive=float(np.mean([not c['fell'] for c in C])), x_mean=float(np.mean([c['x'] for c in C])), x_std=float(np.std([c['x'] for c in C])),
                  y_abs=float(np.mean([abs(c['y']) for c in C])), tilt_mean=float(np.mean([c['tilt_mean'] for c in C])), tilt_max=float(np.max([c['tilt_max'] for c in C])),
                  torque=float(np.mean([c['torque'] for c in C])))
-    if task == 'walk': clean['x_target'] = 0.75 * E.CFG['cmd_vx'] * 200 * E.CTRL_DT
+    if task == 'walk': clean['x_target'] = 0.75 * E.CFG['cmd_vx'] * E.EP_WALK * E.CTRL_DT
     return dict(task=task, clean=clean, push=push)
 
 

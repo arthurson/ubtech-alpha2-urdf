@@ -409,6 +409,7 @@
           <geom quat="1 0 0 0" type="mesh" mesh="head_pitch_link_5"/>
           <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="head_pitch_link_6"/>
           <geom pos="0 0 0" quat="1 0 0 0" type="mesh" mesh="head_pitch_link_7"/>
+          <site name="accel" size="0.002" pos="0.00142943 -0.0016621 0.038033"/>
         </body>
       </body>
     </body>
@@ -441,4 +442,7 @@
     <general name="act_head_yaw_joint" joint="head_yaw_joint" ctrlrange="-0.7854 0.7854" ctrllimited="true" forcelimited="true" forcerange="-0.7845 0.7845" biastype="affine" gainprm="20" biasprm="0 -20 -0.5"/>
     <general name="act_head_pitch_joint" joint="head_pitch_joint" ctrlrange="-0.2618 0.61087" ctrllimited="true" forcelimited="true" forcerange="-0.7845 0.7845" biastype="affine" gainprm="20" biasprm="0 -20 -0.5"/>
   </actuator>
+  <sensor>
+    <accelerometer site="accel" name="accel"/>
+  </sensor>
 </mujoco>

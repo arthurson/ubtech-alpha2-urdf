@@ -27,4 +27,12 @@ mujoco.mj_step = orig
 first = next(i for i, v in enumerate(seen) if v) // E.DECIM
 assert first >= env.T, 'no push while getting up (first push at control step %d, reference ends at %d)' % (first, env.T)
 print('push only after the reference: ok (first push at step %d)' % first)
+
+# the lying side follows the TASK; the reference may be either official stand-up action (cross reference)
+for mode, rf in (('front', 'backstand.json'), ('back', 'frontstand.json')):
+    env = E.GetUpEnv(mode=mode, ref=os.path.join(E.PKG, 'rl', 'ref', rf), randomize=False, push=False, seed=0); env.reset(seed=0)
+    q = env.d.qpos[3:7]; w = np.array(E.GETUP_QUAT[mode]); assert abs(abs(q @ w) - 1) < 0.02, (mode, q)   # still lying on that side after the 1 s settle
+    for _ in range(env.EP): o, *_ = env.step(np.zeros(20))
+    assert np.isfinite(o).all()
+    print('cross reference ok: task getup_%s + %s -> lies on the %s, zero-residual replay stands: %s (the policy has to learn the rest)' % (mode, rf, mode, env.standing()))
 print('ALL GETUP ENV TESTS PASSED')

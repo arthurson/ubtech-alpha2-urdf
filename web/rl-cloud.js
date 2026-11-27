@@ -51,7 +51,7 @@
     p_push_force: ['推力 N', 'Push force N'],
     p_push_force_t: ['隨機推機身嘅力（訓練抗推用）。0＝唔推。', 'Random push on the body during training. 0 = no pushes.'],
     p_push_steps: ['推持續（×0.02 秒）', 'Push length (x 0.02 s)'],
-    p_push_steps_t: ['每次推持續幾耐，單位 0.02 秒。1＝20 毫秒；5＝0.1 秒（一個控制步）。', 'How long a push is held, in units of 0.02 s. 1 = 20 ms; 5 = 0.1 s (one control step).'],
+    p_push_steps_t: ['每次推持續幾耐，單位 0.02 秒。1＝20 毫秒；5＝0.1 秒（半個 0.2 秒控制步）。', 'How long a push is held, in units of 0.02 s. 1 = 20 ms; 5 = 0.1 s (half of a 0.2 s control step).'],
     p_push_prob: ['推嘅機率', 'Push probability'],
     p_push_prob_t: ['每 2 秒一次機會，有幾大機率推。', 'Chance of a push at each 2 s slot.'],
     p_w_tilt: ['傾斜懲罰', 'Tilt penalty'],

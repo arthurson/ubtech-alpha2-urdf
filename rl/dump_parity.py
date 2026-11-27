@@ -5,20 +5,27 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import alpha2_env as E
 
-out = {'q0': None, 'tasks': {}}
-rng = np.random.default_rng(0)
+import mujoco
+out = {'q0': None, 'consts': dict(cdt=E.CTRL_DT, decim=E.DECIM, move_steps=E.MOVE_STEPS, step_deg=E.STEP_DEG_MAX), 'tasks': {}, 'seq_idx': [0, 1, 49, 50, 98, 99]}
+rng = np.random.default_rng(0); orig_step = mujoco.mj_step
 for task in E.TASKS:
     env = E.make_env(task, randomize=False, push=False, seed=0); o, _ = env.reset(seed=0); out['q0'] = env.q0.tolist(); rows = []
     if task == 'walk': env.cmd_fixed = (0.04, -0.02, 0.3)
     n_total = 0
     while len(rows) < 14:
+        a = rng.uniform(-1, 1, 20) * 0.7                        # the action the (mock) policy outputs in this state
         if n_total % 9 == 0 or n_total < 3:   # states along the rollout (also across the loop wrap / reference end)
-            a = rng.uniform(-1, 1, 20) * 0.7                        # the action the (mock) policy outputs in this state
-            qpos = env.d.qpos[env.qadr].tolist(); R = env.d.xmat[1].tolist(); expect_obs = env._obs().tolist()
-            ctrl = np.clip(env.target(env.t) + env.SCALE * np.clip(a, -1, 1), env.lo, env.hi).tolist()
-            rows.append(dict(k=env.t, qpos=qpos, xmat=R, prev=env.prev.tolist(), cmd=env.command().tolist(), obs=expect_obs, action=a.tolist(), delta=(env.SCALE * np.clip(a, -1, 1)).tolist(), ctrl=ctrl,
-                             lo=env.lo.tolist(), hi=env.hi.tolist()))
-        o, r, te, tr, _ = env.step(rng.uniform(-1, 1, 20) * 0.5); n_total += 1
+            row = dict(k=env.t, qpos=env.d.qpos[env.qadr].tolist(), xmat=env.d.xmat[1].tolist(), prev=env.prev.tolist(), cmd=env.command().tolist(), obs=env._obs().tolist(), action=a.tolist(),
+                       delta=(env.SCALE * np.clip(a, -1, 1)).tolist(), lo=env.lo.tolist(), hi=env.hi.tolist(), cur=env.cur.tolist(), sp=env.sp.tolist(), gdir=env.g_obs.tolist(), accel=env.acc.tolist(), accel_prev=env.acc_prev.tolist())
+            seq = []                                                # ctrl written before physics step k of this control step (what the actuators are driven with)
+            def spy(m, d, *aa, **kk): seq.append(d.ctrl[env.act].copy()); return orig_step(m, d, *aa, **kk)
+            mujoco.mj_step = spy
+            try: o, r, te, tr, _ = env.step(a)
+            finally: mujoco.mj_step = orig_step
+            row['cmd_out'] = env.cur.tolist(); row['sp_out'] = env.sp.tolist(); row['sensor_out'] = env.d.sensordata[:3].tolist(); row['gdir_out'] = env.g_obs.tolist(); row['accel_out'] = env.acc.tolist(); row['accel_prev_out'] = env.acc_prev.tolist(); row['ctrl_seq'] = [seq[i].tolist() for i in out['seq_idx']]
+            rows.append(row)
+        else: o, r, te, tr, _ = env.step(rng.uniform(-1, 1, 20) * 0.5)
+        n_total += 1
         if te or tr: o, _ = env.reset(seed=n_total)
         if n_total > 600: break
     ref = None

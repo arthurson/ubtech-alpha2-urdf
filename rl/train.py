@@ -5,7 +5,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv, VecMonitor
 from stable_baselines3.common.callbacks import BaseCallback
 import alpha2_env as E
-from alpha2_env import CFG, make_env, REF_DEFAULT, TASKS, OBS_DIM, OBS_LAYOUT, CTRL_DT
+from alpha2_env import CFG, make_env, REF_DEFAULT, TASKS, OBS_DIM, OBS_LAYOUT, CTRL_DT, MOVE_OVERLAP, MAX_SPEED_DPS
 
 class Budget(BaseCallback):   # stop + checkpoint when the wall-clock budget is used up; also records the learning curve
     def __init__(self, minutes, out, every=600, curve=None, curve_every=10):
@@ -26,7 +26,7 @@ class Budget(BaseCallback):   # stop + checkpoint when the wall-clock budget is 
         return time.time() < self.end
 
 def export_onnx(model, path, nobs=OBS_DIM, scale=0.3):
-    """obs (1, 68) -> action (clamped to -1..1; feed it back into obs[20:40]) and delta (= scale * action in rad).  The web player applies for every
+    """obs (1, 74) -> action (clamped to -1..1; feed it back into obs[20:40]) and delta (= scale * action in rad).  The web player applies for every
     task  ctrl = q_default + obs[48:68] + delta  so it needs no task-specific constants."""
     pol = model.policy.eval().cpu()
     class Actor(torch.nn.Module):
@@ -68,7 +68,7 @@ if __name__ == '__main__':
             ev.cmd_fixed = c; o, _ = ev.reset(seed=ci); n = 0; el, ea = [], []
             while True:
                 o, r, te, tr, _ = ev.step(model.predict(o, deterministic=True)[0]); n += 1
-                if n > 20: el.append(float(np.hypot(c[0] - ev.vb[0], c[1] - ev.vb[1]))); ea.append(abs(c[2] - ev.wz))   # skip the first 2 s (start-up)
+                if n > int(round(2.0 / CTRL_DT)): el.append(float(np.hypot(c[0] - ev.vb[0], c[1] - ev.vb[1]))); ea.append(abs(c[2] - ev.wz))   # skip the first 2 s (start-up)
                 if te or tr: break
             L.append(n); X.append(ev.d.qpos[0]); rows.append(dict(cmd=list(c), len=n, lin_err=round(float(np.mean(el)) if el else 0, 4), ang_err=round(float(np.mean(ea)) if ea else 0, 3), x=round(float(ev.d.qpos[0]), 3), y=round(float(ev.d.qpos[1]), 3)))
             print('  cmd (vx %+.2f vy %+.2f wz %+.2f): len %d/%d  lin err %.3f m/s  ang err %.3f rad/s  moved x %+.3f y %+.3f' % (*c, n, EPMAX, rows[-1]['lin_err'], rows[-1]['ang_err'], rows[-1]['x'], rows[-1]['y']), flush=True)
@@ -96,7 +96,11 @@ if __name__ == '__main__':
     print('eval episode length (max %d = never fell):' % EPMAX, L, 'mean', np.mean(L), '| final x [m]:', np.round(X, 2).tolist())
     meta = dict(task=a.task, seed=a.seed, cfg=CFG, timesteps=int(model.num_timesteps), eval_max_len=EPMAX,
                 eval_lens=[int(x) for x in L], eval_mean_len=float(np.mean(L)), eval_final_x=[round(float(x), 3) for x in X],
-                ctrl_dt=CTRL_DT, obs_dim=OBS_DIM, obs_layout=OBS_LAYOUT, act_scale=float(ev.SCALE), **extra)
+                ctrl_dt=CTRL_DT, default_pose='zero', plant=dict(version=2, move_overlap=MOVE_OVERLAP, max_speed_dps=MAX_SPEED_DPS, quantize_deg=1, obs_q='commanded'), obs_dim=OBS_DIM, obs_layout=OBS_LAYOUT, act_scale=float(ev.SCALE), **extra)
     if a.task == 'walk_ref': meta['baseline_mean_len'] = float(np.mean(B))
     if getup: meta.update(success=float(np.mean(S)), baseline_success=float(np.mean(BS)))
+    if getup:   # the lying side comes from the task; the reference may be either official stand-up action (rl/ref/frontstand.json | backstand.json | your own)
+        rj = json.load(open(a.ref)); meta['ref_source'] = rj.get('source', ''); side = a.task[6:]
+        if rj.get('getup') and rj['getup'] != side: meta['ref_cross'] = 'task %s lies on the %s but the reference is the %s stand-up: zero-residual replay does not stand (rl/test_getup.py), the residual policy has to learn the difference' % (a.task, side, rj['getup'])
+        if 'FrontStand' in meta['ref_source']: meta['warning'] = 'reference = official FrontStand, which README records as falling on the real robot: simulator success does not by itself prove it on the robot'
     json.dump(meta, open(os.path.join(a.out, 'meta.json'), 'w'), indent=1)   # picked up by .github/workflows/train.yml -> policies branch

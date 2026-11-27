@@ -27,6 +27,9 @@ def build_spec(kp=KP, kv=KV, armature=ARMATURE):
             a.biastype = mujoco.mjtBias.mjBIAS_AFFINE; a.biasprm[1] = -kp; a.biasprm[2] = -kv
             a.forcelimited = mujoco.mjtLimited.mjLIMITED_TRUE; a.forcerange = [-TORQUE[j.name], TORQUE[j.name]]
             a.ctrllimited = mujoco.mjtLimited.mjLIMITED_TRUE; a.ctrlrange = list(j.range)
+    # head accelerometer (the only sensor of the robot): URDF accel_link = head_pitch_link + (0.00142943, -0.0016621, 0.038033), axes aligned with the head frame (ASSUMED, not measured)
+    spec.body('head_pitch_link').add_site(name='accel', pos=[0.00142943, -0.0016621, 0.038033], size=[0.002, 0, 0])
+    sn = spec.add_sensor(); sn.name = 'accel'; sn.type = mujoco.mjtSensor.mjSENS_ACCELEROMETER; sn.objtype = mujoco.mjtObj.mjOBJ_SITE; sn.objname = 'accel'
     return spec
 
 def load(kp=KP, kv=KV, armature=ARMATURE): return build_spec(kp, kv, armature).compile()

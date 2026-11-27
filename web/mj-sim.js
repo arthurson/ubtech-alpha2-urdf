@@ -17,12 +17,44 @@
   var S = window.MJSIM = { on: false, ready: false, loading: false, mj: null, m: null, d: null,
     mu: 0.5, wide: false, dirty: true, lastT: null, acc: 0, simT: 0, idle: false, target: null, tkey: '', still: 0, lastWall: 0, raf: 0 };
   var LOCAL = { js: null, wasm: null, xml: null, ortjs: null, ortmjs: null, ortwasm: null, ref: null };
-  var POL = { sess: null, nobs: 43, uni: false, ref: null, k: 0, on: false, busy: false, acc: 0, cdt: 0.02, prev: new Float64Array(20), pending: null, obs: null, act: null,
+  var POL = { sess: null, nobs: 43, uni: false, ref: null, k: 0, on: false, busy: false, acc: 0, cdt: 0.02, prev: new Float64Array(20), cur: new Float64Array(20), sp: new Float64Array(20), accel: [0, 0, -1], accelPrev: [0, 0, -1], gdir: [0, 0, -1], pending: null, obs: null, act: null,
     cmd: [0, 0, 0], cmdMax: [0.03, 0.02, 0.3] };   // RL policy (ONNX); cmd = velocity command (vx m/s, vy m/s, wz rad/s) of the unified policies
   var WALK_SCALE = 0.2, ACT_SCALE = 0.3, DECIM = 10, CDT = 0.02;   // legacy policies (obs 43 / 65, 20 ms step); must equal the old rl/alpha2_env.py
-  // unified policies (obs 68, two outputs action + delta, 100 ms step); must equal rl/alpha2_env.py (OBS_DIM, CTRL_DT, DECIM, GAIT_PERIOD, push 20 ms)
-  var UNI = { nobs: 68, cdt: 0.1, decim: 50, gait: 1.0, pushPh: 50, z0: 0.2241, q0: new Array(20).fill(0) };   // q0 = default pose = the ZERO pose (not the q_init stance)
+  // unified policies (obs 74 or 68, two outputs action + delta, 200 ms step); must equal rl/alpha2_env.py (OBS_DIM, CTRL_DT, DECIM, GAIT_PERIOD, MOVE_STEPS, STEP_DEG_MAX, push 0.1 s)
+  var UNI = { nobs: 68, nobsAcc: 74, cdt: 0.2, decim: 100, gait: 1.0, pushPh: 50, moveSteps: 105, stepDeg: 63, z0: 0.2241, q0: new Array(20).fill(0) };   // q0 = default pose = the ZERO pose (not the q_init stance)
   var modP = null, statT = 0, jOrig = null, cOrig = null;
+  // ---- servo model of the unified policies (must equal rl/alpha2_env.py _sim / cmd_of / _set_pose and open-alpha2 PolicyRunner; checked by tools/test-policy.mjs) ----
+  var DEG2RAD = Math.PI / 180, RAD2DEG = 180 / Math.PI;
+  function uniPeriod(cdt) {   // control period of the loaded policy (meta.ctrl_dt; default 0.2 s = the real robot's 200 ms floor)
+    var ms = Math.max(20, Math.floor(cdt * 1000 * 1.05 + 0.5));   // servo move time = 1.05 x period
+    UNI.cdt = cdt; UNI.decim = Math.round(cdt / 0.002); UNI.moveSteps = Math.round(ms / 2); UNI.stepDeg = Math.floor(300 * ms / 1000);   // 300 deg/s speed envelope
+    UNI.pushPh = Math.min(50, UNI.decim);   // a push lasts 0.1 s (training default push_steps 5 x 0.02 s)
+  }
+  function limDeg(i) { var cr = S.m.actuator_ctrlrange; return [Math.floor(cr[2 * i] * RAD2DEG + 0.5), Math.floor(cr[2 * i + 1] * RAD2DEG + 0.5)]; }
+  function cmdOf(tq) {   // commanded pose for target q: whole servo degrees, inside the joint range, at most UNI.stepDeg from the previous command
+    var out = new Array(20), k, l, w, dd;
+    for (k = 0; k < 20; k++) { l = limDeg(S.act[k]); w = Math.min(l[1], Math.max(l[0], Math.floor(tq[k] * RAD2DEG + 0.5))); dd = Math.min(UNI.stepDeg, Math.max(-UNI.stepDeg, w - POL.cur[k])); out[k] = POL.cur[k] + dd; }
+    return out;
+  }
+  function plantInit(q) {   // the robot starts with every servo at pose q: commanded (whole degrees), set-point and actuator ctrl
+    var d = S.d, k, l;
+    for (k = 0; k < 20; k++) { l = limDeg(S.act[k]); POL.cur[k] = Math.min(l[1], Math.max(l[0], Math.floor(q[k] * RAD2DEG + 0.5))); POL.sp[k] = POL.cur[k] * DEG2RAD; d.ctrl[S.act[k]] = POL.sp[k]; }
+  }
+  // ---- head accelerometer (must equal rl/alpha2_env.py _sense / head_to_base and open-alpha2 Alpha2PolicyIo.accelBase) ----
+  var G_ACC = 9.81, ACC_MIN = 5, ACC_MAX = 15, HEAD_YAW = 18, HEAD_PITCH = 19;
+  function headToBase(v, qy, qp) {   // head frame -> base frame: Rz(-qy) * Ry(qp)
+    var cp = Math.cos(qp), sp = Math.sin(qp), x1 = cp * v[0] + sp * v[2], y1 = v[1], z1 = -sp * v[0] + cp * v[2], cy = Math.cos(-qy), sy = Math.sin(-qy);
+    return [cy * x1 - sy * y1, sy * x1 + cy * y1, z1];
+  }
+  function sense(reset, useSensor) {   // the sample of this control step: accel = raw specific force in g (base frame, rest = (0,0,-1)), gdir = its direction, accelPrev = last step's
+    var d = S.d, b = S.bid.base_link, xm = d.xmat, adr = S.m.sensor_adr[0], f = (reset && !useSensor) ? [0, 0, 0] : [d.sensordata[adr], d.sensordata[adr + 1], d.sensordata[adr + 2]];
+    var mag = Math.sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]), acc;
+    if (mag >= ACC_MIN && mag <= ACC_MAX) acc = headToBase([-f[0] / G_ACC, -f[1] / G_ACC, -f[2] / G_ACC], POL.cur[HEAD_YAW] * DEG2RAD, POL.cur[HEAD_PITCH] * DEG2RAD);
+    else if (reset) acc = [-xm[9 * b + 6], -xm[9 * b + 7], -xm[9 * b + 8]];   // at rest at the start: the exact gravity direction
+    else acc = POL.accel.slice();   // invalid reading (impact / free fall): keep the last one
+    POL.accelPrev = reset ? acc.slice() : POL.accel.slice(); POL.accel = acc;
+    var n = Math.sqrt(acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2]); POL.gdir = [acc[0] / n, acc[1] / n, acc[2] / n];
+  }
 
   // ---- i18n (keys merged into the player's table; data-i18n attributes are re-translated by applyLang) ----
   var TXT = {
@@ -43,7 +75,7 @@
     mj_fallen: ['跌', 'fell'],
     mj_sat: ['飽和', 'sat'],
     mj_pol: ['RL policy', 'RL policy'],
-    mj_pol_t: ['載入 rl/train.py 匯出嘅 policy.onnx（obs 68 → action／delta 20；舊版 obs 43／65 都得）', 'Load the policy.onnx exported by rl/train.py (obs 68 -> action / delta 20; legacy obs 43 / 65 also work)'],
+    mj_pol_t: ['載入 rl/train.py 匯出嘅 policy.onnx（obs 74／68 → action／delta 20；舊版 obs 43／65 都得）', 'Load the policy.onnx exported by rl/train.py (obs 68 -> action / delta 20; legacy obs 43 / 65 also work)'],
     mj_cmd: ['速度', 'Velocity'],
     mj_cmd_t: ['速度指令（機身座標）：vx 前後 m/s、vy 左右 m/s、wz 轉身 rad/s。鍵盤：W/S 前後、A/D 左右、Q/E 轉身、空白或 X 停。範圍＝訓練嗰陣嘅上限。', 'Velocity command (body frame): vx forward/back m/s, vy left/right m/s, wz turn rad/s. Keys: W/S forward/back, A/D left/right, Q/E turn, Space or X stop. Range = the limit used in training.'],
     mj_pol_play: ['▶ 開始', '▶ Play'],
@@ -256,7 +288,7 @@
     try {
       if (st) st.textContent = T('mj_loading'); await loadOrt();
       var sess = await window.ort.InferenceSession.create(new Uint8Array(await rd(file, 'buf')), { executionProviders: ['wasm'] });
-      var md = sess.inputMetadata, nobs = md && md[0] && md[0].shape && md[0].shape[1] > 0 ? md[0].shape[1] : 43, ref = null, meta = null, uni = nobs === UNI.nobs;
+      var md = sess.inputMetadata, nobs = md && md[0] && md[0].shape && md[0].shape[1] > 0 ? md[0].shape[1] : 43, ref = null, meta = null, uni = nobs === UNI.nobs || nobs === UNI.nobsAcc;
       if (!uni && nobs !== 43 && nobs !== 65) throw new Error(T('mj_bad_pol') + 'obs ' + nobs);
       if (uni && (!sess.outputNames || sess.outputNames.indexOf('delta') < 0 || sess.outputNames.indexOf('action') < 0)) throw new Error(T('mj_bad_pol') + 'outputs ' + (sess.outputNames || []).join(','));
       for (var ji = 0; ji < jsons.length; ji++) {   // ref.json (has q) and / or meta.json (has task, cfg)
@@ -270,6 +302,8 @@
       }
       if (wantRef && (!ref || (!ref.loop && !ref.getup))) throw new Error(T('mj_ref_need'));
       if (nobs === 43) ref = null;
+      uniPeriod(meta && meta.ctrl_dt > 0 ? meta.ctrl_dt : 0.2);
+      POL.lie = meta && /^getup_(back|front)$/.test(meta.task || '') ? meta.task.slice(6) : (ref && ref.getup) || '';   // lying side = the TASK (the reference may be either official stand-up action)
       POL.sess = sess; POL.nobs = nobs; POL.uni = uni; POL.ref = ref; POL.cdt = uni ? UNI.cdt : CDT; POL.cmd = [0, 0, 0];
       var cf = meta && meta.cfg || {}; POL.cmdMax = [cf.cmd_vx > 0 ? cf.cmd_vx : 0.03, cf.cmd_vy > 0 ? cf.cmd_vy : 0.02, cf.cmd_wz > 0 ? cf.cmd_wz : 0.3]; updateCmdUI();
       var c = $('mjPolOn'); if (c) c.disabled = false; polBtn(); if (st) st.textContent = T('mj_pol_ok') + ': ' + file.name + ' (obs ' + nobs + (uni ? ', ' + Math.round(UNI.cdt * 1000) + ' ms' : '') + ')';
@@ -301,15 +335,17 @@
     var qp = d.qpos; qp[0] = 0; qp[1] = 0; qp[2] = 0.2206 + 0.0015; qp[3] = 1; qp[4] = 0; qp[5] = 0; qp[6] = 0;
     var q00 = POL.ref ? POL.ref.q[0] : (POL.uni ? UNI.q0 : S.q0); POL.k = 0; if (POL.uni && !POL.ref) qp[2] = UNI.z0;
     for (var k = 0; k < 20; k++) { qp[S.qadr[k]] = q00[k]; d.ctrl[S.act[k]] = q00[k]; POL.prev[k] = 0; }
+    if (POL.uni) plantInit(q00);
     if (POL.ref && POL.ref.getup) {   // get-up: lie on the back ('back', face up) or the front ('front', face down), settle 1 s holding the first reference pose
-      var h = Math.SQRT1_2, gq = POL.ref.getup === 'front' ? [h, 0, h, 0] : [h, 0, -h, 0];
+      var h = Math.SQRT1_2, gq = POL.lie === 'front' ? [h, 0, h, 0] : [h, 0, -h, 0];
       qp[0] = 0; qp[1] = 0; qp[2] = 0.10; for (k = 0; k < 4; k++) qp[3 + k] = gq[k];
       mj.mj_forward(m, d);
-      for (var sn = 0; sn < 500; sn++) { for (k = 0; k < 20; k++) d.ctrl[S.act[k]] = q00[k]; mj.mj_step(m, d); }   // 500 x 2 ms = 1 s
+      for (var sn = 0; sn < 500; sn++) { for (k = 0; k < 20; k++) d.ctrl[S.act[k]] = POL.uni ? POL.sp[k] : q00[k]; mj.mj_step(m, d); }   // 500 x 2 ms = 1 s
     } else mj.mj_forward(m, d);
+    if (POL.uni) sense(true, !!(POL.ref && POL.ref.getup));   // start of an episode: at rest (get-up: the sensor after its 1 s settle)
     POL.acc = 0; POL.pending = null; S.simT = 0; S.idle = false; S.still = 0;
   }
-  // reference joint target at control step kk of a unified policy: time kk*0.1 s, linearly interpolated from the 50 Hz reference, loop window [a,b) repeats (get-up: last pose held)
+  // reference joint target at control step kk of a unified policy: time kk*UNI.cdt s, linearly interpolated from the 50 Hz reference, loop window [a,b) repeats (get-up: last pose held)
   function refAt(Rf, kk) {
     var dt = Rf.dt || 0.02, n = Rf.q.length, x = kk * UNI.cdt / dt, lp = Rf.getup ? null : Rf.loop;
     if (lp && x >= lp[1]) x = lp[0] + (x - lp[0]) % (lp[1] - lp[0]);
@@ -317,10 +353,11 @@
     for (var k = 0; k < 20; k++) r[k] = A[k] * (1 - f) + B[k] * f;
     return r;
   }
-  async function polControlU() {   // one 0.1 s control step of a unified policy: obs(68) -> ONNX -> ctrl = target + delta -> 50 physics steps
-    var mj = S.mj, m = S.m, d = S.d, b = S.bid.base_link, qp = d.qpos, xm = d.xmat, o = new Float32Array(UNI.nobs), Rf = POL.ref, kk = POL.k, tgt = UNI.q0, k, Q0 = UNI.q0;
-    for (k = 0; k < 20; k++) { o[k] = qp[S.qadr[k]] - Q0[k]; o[20 + k] = POL.prev[k]; }
-    o[40] = -xm[9 * b + 6]; o[41] = -xm[9 * b + 7]; o[42] = -xm[9 * b + 8];   // gravity direction in the base frame (R^T * [0,0,-1])
+  async function polControlU() {   // one 0.2 s control step of a unified policy: obs(74 or 68) -> ONNX -> commanded pose = whole degrees of (target + delta) -> 100 physics steps with a linear servo move
+    var mj = S.mj, m = S.m, d = S.d, b = S.bid.base_link, xm = d.xmat, o = new Float32Array(POL.nobs), Rf = POL.ref, kk = POL.k, tgt = UNI.q0, k, Q0 = UNI.q0;
+    for (k = 0; k < 20; k++) { o[k] = POL.cur[k] * DEG2RAD - Q0[k]; o[20 + k] = POL.prev[k]; }   // the COMMANDED pose: the real robot has no joint read-back
+    o[40] = POL.gdir[0]; o[41] = POL.gdir[1]; o[42] = POL.gdir[2];   // gravity direction = the normalised accelerometer sample of the last step
+    if (o.length === UNI.nobsAcc) for (k = 0; k < 3; k++) { o[68 + k] = POL.accel[k]; o[71 + k] = POL.accelPrev[k]; }   // raw accelerometer (g) now and one step ago
     o[43] = POL.cmd[0]; o[44] = POL.cmd[1]; o[45] = POL.cmd[2];
     if (Rf) {
       tgt = refAt(Rf, kk);
@@ -328,16 +365,20 @@
       else { var lp = Rf.loop, x = kk * UNI.cdt / (Rf.dt || 0.02); if (x >= lp[0]) { var ph = 2 * Math.PI * (x - lp[0]) / (lp[1] - lp[0]); o[46] = Math.sin(ph); o[47] = Math.cos(ph); } }
     } else { var p0 = 2 * Math.PI * (kk * UNI.cdt) / UNI.gait; o[46] = Math.sin(p0); o[47] = Math.cos(p0); }   // free-running clock (stand / velocity walk)
     for (k = 0; k < 20; k++) o[48 + k] = tgt[k] - Q0[k];
-    var out = await POL.sess.run({ obs: new window.ort.Tensor('float32', o, [1, UNI.nobs]) }), a = out.action.data, dl = out.delta.data;
+    var out = await POL.sess.run({ obs: new window.ort.Tensor('float32', o, [1, POL.nobs]) }), a = out.action.data, dl = out.delta.data;
     POL.obs = o; POL.act = Array.prototype.slice.call(a);
-    var cr = m.actuator_ctrlrange, ct = d.ctrl;
-    for (k = 0; k < 20; k++) { var i = S.act[k]; POL.prev[k] = Math.max(-1, Math.min(1, a[k])); ct[i] = Math.min(cr[2 * i + 1], Math.max(cr[2 * i], tgt[k] + dl[k])); }
+    var tq = new Array(20); for (k = 0; k < 20; k++) { POL.prev[k] = Math.max(-1, Math.min(1, a[k])); tq[k] = tgt[k] + dl[k]; }
+    var cmd = cmdOf(tq), sp0 = Array.prototype.slice.call(POL.sp), cr = m.actuator_ctrlrange, ct = d.ctrl;
     var f = d.xfrc_applied; if (POL.pending) { f[6 * b] = POL.pending[0]; f[6 * b + 1] = POL.pending[1]; }
     for (var n = 0; n < UNI.decim; n++) {
-      if (POL.pending && n === UNI.pushPh) { f[6 * b] = 0; f[6 * b + 1] = 0; POL.pending = null; }   // pushPh = 50 = the whole 100 ms step (training default push_steps = 5)
+      if (POL.pending && n === UNI.pushPh) { f[6 * b] = 0; f[6 * b + 1] = 0; POL.pending = null; }   // push = 0.1 s (training default push_steps = 5)
+      var fr = Math.min(1, (n + 1) / UNI.moveSteps);   // servo set-point: linear move over 1.05 x period, then hold
+      for (k = 0; k < 20; k++) { var i = S.act[k], sv = sp0[k] + (cmd[k] * DEG2RAD - sp0[k]) * fr; POL.sp[k] = sv; ct[i] = Math.min(cr[2 * i + 1], Math.max(cr[2 * i], sv)); }
       mj.mj_step(m, d);
     }
     if (POL.pending) { f[6 * b] = 0; f[6 * b + 1] = 0; POL.pending = null; }
+    for (k = 0; k < 20; k++) POL.cur[k] = cmd[k];
+    sense(false, false);
     S.simT += UNI.cdt; POL.k++;
   }
   async function polControl() {   // one 0.02 s control step: obs(43) -> ONNX -> ctrl -> 10 physics steps
@@ -381,7 +422,7 @@
     polBtn();
   };
   S.polSteps = async function (n) { for (var i = 0; i < n; i++) await ctl(); applyScene(); };   // deterministic stepping (tests / scripting)
-  S.push = function () { var a = Math.random() * 2 * Math.PI, F = POL.uni ? 6 : 3; POL.pending = [F * Math.cos(a), F * Math.sin(a)]; };   // unified policies: 6 N for one 100 ms step (the training default); legacy: 3 N for 20 ms
+  S.push = function () { var a = Math.random() * 2 * Math.PI, F = POL.uni ? 6 : 3; POL.pending = [F * Math.cos(a), F * Math.sin(a)]; };   // unified policies: 6 N for 0.1 s (the training default); legacy: 3 N for 20 ms
   S.pol = POL; S.polReset = polReset; S.polControl = ctl; S.UNI = UNI;   // (also used by the node parity test)
   function box(show) { var b = $('mjbox'); if (b) b.style.display = show ? 'flex' : 'none'; var t = $('mjBtn'); if (t) t.classList.toggle('on', !!show); }
   function redraw() { if (window.TRAJ && !manualAngles) drawAt(pauseMs); else poseMesh(manualAngles || lastAngles); }
