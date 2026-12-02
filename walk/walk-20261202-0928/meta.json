@@ -1,0 +1,179 @@
+{
+ "task": "walk",
+ "seed": 0,
+ "cfg": {
+  "push_force": 3.0,
+  "push_steps": 1.0,
+  "push_prob": 0.6,
+  "w_tilt": 2.0,
+  "w_pose": 0.2,
+  "w_smooth": 0.03,
+  "w_torque": 0.002,
+  "w_track": 0.2,
+  "w_up": 0.5,
+  "w_stand": 1.0,
+  "w_air": 0.5,
+  "w_step": 0.5,
+  "cmd_vx": 0.05,
+  "cmd_vy": 0.03,
+  "cmd_wz": 0.4
+ },
+ "timesteps": 5832564,
+ "eval_max_len": 100,
+ "eval_lens": [
+  100,
+  100,
+  100,
+  100,
+  100,
+  100,
+  100
+ ],
+ "eval_mean_len": 100.0,
+ "eval_final_x": [
+  -0.001,
+  0.015,
+  0.003,
+  0.001,
+  0.018,
+  0.002,
+  0.009
+ ],
+ "ctrl_dt": 0.2,
+ "default_pose": "zero",
+ "plant": {
+  "version": 2,
+  "move_overlap": 1.05,
+  "max_speed_dps": 300.0,
+  "quantize_deg": 1,
+  "obs_q": "commanded"
+ },
+ "obs_dim": 74,
+ "obs_layout": {
+  "q": [
+   0,
+   20
+  ],
+  "prev_action": [
+   20,
+   40
+  ],
+  "gravity": [
+   40,
+   43
+  ],
+  "command": [
+   43,
+   46
+  ],
+  "phase": [
+   46,
+   48
+  ],
+  "target": [
+   48,
+   68
+  ],
+  "acc": [
+   68,
+   71
+  ],
+  "acc_prev": [
+   71,
+   74
+  ]
+ },
+ "act_scale": 0.5,
+ "velocity_eval": [
+  {
+   "cmd": [
+    0.05,
+    0,
+    0
+   ],
+   "len": 100,
+   "lin_err": 0.0521,
+   "ang_err": 0.03,
+   "x": -0.001,
+   "y": 0.045
+  },
+  {
+   "cmd": [
+    -0.05,
+    0,
+    0
+   ],
+   "len": 100,
+   "lin_err": 0.0516,
+   "ang_err": 0.015,
+   "x": 0.015,
+   "y": 0.042
+  },
+  {
+   "cmd": [
+    0,
+    0.03,
+    0
+   ],
+   "len": 100,
+   "lin_err": 0.0303,
+   "ang_err": 0.021,
+   "x": 0.003,
+   "y": 0.047
+  },
+  {
+   "cmd": [
+    0,
+    -0.03,
+    0
+   ],
+   "len": 100,
+   "lin_err": 0.0307,
+   "ang_err": 0.017,
+   "x": 0.001,
+   "y": 0.048
+  },
+  {
+   "cmd": [
+    0,
+    0,
+    0.4
+   ],
+   "len": 100,
+   "lin_err": 0.0151,
+   "ang_err": 0.399,
+   "x": 0.018,
+   "y": 0.057
+  },
+  {
+   "cmd": [
+    0,
+    0,
+    -0.4
+   ],
+   "len": 100,
+   "lin_err": 0.0139,
+   "ang_err": 0.399,
+   "x": 0.002,
+   "y": 0.052
+  },
+  {
+   "cmd": [
+    0,
+    0,
+    0
+   ],
+   "len": 100,
+   "lin_err": 0.0129,
+   "ang_err": 0.02,
+   "x": 0.009,
+   "y": 0.058
+  }
+ ],
+ "name": "walk-20261202-0928",
+ "run_id": "46805171237",
+ "run_url": "https://github.com/arthurson/ubtech-alpha2-urdf/actions/runs/46805171237",
+ "minutes": 340,
+ "path": "walk/walk-20261202-0928",
+ "finished_at": "2026-12-02T09:28:25Z"
+}
