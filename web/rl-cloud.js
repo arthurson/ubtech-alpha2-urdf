@@ -138,7 +138,7 @@
     rc_e401: ['Token 無效或已過期', 'Token invalid or expired'],
     rc_e403: ['Token 冇權限：要 Actions: Read and write，同埋揀咗呢個 repo', 'Token lacks permission: needs Actions: Read and write on this repo'],
     rc_e404: ['搵唔到 workflow／repo（repo 名錯，或者 token 冇揀呢個 repo，或者 train.yml 未 push）', 'Workflow/repo not found (wrong repo name, token not scoped to this repo, or train.yml not pushed yet)'],
-    rc_e422: ['GitHub 拒絕參數：train.yml 可能仍係舊版（未有 seed／cfg），請先 push 新版', 'GitHub rejected the inputs: train.yml may still be the old version (no seed/cfg), push the new one first'],
+    rc_e422: ['GitHub 拒絕參數（422）：train.yml 可能語法錯、未 push，或者冇 workflow_dispatch（詳情見括號）', 'GitHub rejected the request (422): train.yml may have a YAML error, may not be pushed, or may lack workflow_dispatch (see the message in brackets)'],
     rc_tab_train: ["訓練", "Train"],
     rc_tab_pol: ["Policy", "Policies"],
     rc_tab_loop: ["自動循環", "Auto loop"],
