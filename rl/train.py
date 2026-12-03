@@ -5,7 +5,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv, VecMonitor
 from stable_baselines3.common.callbacks import BaseCallback
 import alpha2_env as E
-from alpha2_env import CFG, make_env, REF_DEFAULT, TASKS, OBS_DIM, OBS_LAYOUT, CTRL_DT, MOVE_OVERLAP, MAX_SPEED_DPS
+from alpha2_env import CFG, make_env, REF_DEFAULT, TASKS, OBS_DIM, OBS_LAYOUT, CTRL_DT, GAIT_PERIOD, MOVE_OVERLAP, MAX_SPEED_DPS
 
 class Budget(BaseCallback):   # stop + checkpoint when the wall-clock budget is used up; also records the learning curve
     def __init__(self, minutes, out, every=600, curve=None, curve_every=10):
