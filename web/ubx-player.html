@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Alpha2 UBX 播放器（URDF mesh 即時播）</title>
 <style>
-  :root{--bg:#eef1f4;--panel:rgba(255,255,255,.93);--panel-bd:#ddd;--text:#222;--muted:#666;--muted2:#888;
+  :root{--bg:#eef1f4;--panel-solid:#fff;--panel:rgba(255,255,255,.93);--panel-bd:#ddd;--text:#222;--muted:#666;--muted2:#888;
     --log-bg:#fff;--btn-bg:#fff;--btn-bd:#999;--accent:#2563eb;--hline:#eee;--loadbg:#e5e7eb;
     --shadow:rgba(0,0,0,.12);--warn:#b45309;--ok:#065f46}
-  [data-theme=dark]{--bg:#131316;--panel:rgba(28,28,32,.93);--panel-bd:#3a3a40;--text:#e8e8ea;--muted:#9a9aa2;
+  [data-theme=dark]{--bg:#131316;--panel-solid:#1c1c20;--panel:rgba(28,28,32,.93);--panel-bd:#3a3a40;--text:#e8e8ea;--muted:#9a9aa2;
     --muted2:#8a8a92;--log-bg:#1b1b1f;--btn-bg:#2a2a30;--btn-bd:#55555e;--accent:#0a84ff;--hline:#333338;
     --loadbg:#333338;--shadow:rgba(0,0,0,.45);--warn:#fbbf24;--ok:#34d399}
   html,body{height:100%}
@@ -112,8 +112,11 @@
   #trackRow select{flex:1;min-width:0;padding:5px;border-radius:8px}
   /* ---- 右：分頁面板 ---- */
   #rightpanel{top:var(--top);right:10px;width:340px;max-width:48vw;bottom:var(--bot);overflow-y:auto;box-sizing:border-box}
-  #rtabs{display:flex;gap:4px;position:sticky;top:-10px;margin:-10px -12px 8px;padding:8px 12px;background:var(--panel);z-index:3;border-bottom:1px solid var(--hline);border-radius:14px 14px 0 0}
-  #rtabs button{flex:1;margin:0;padding:6px 4px;font-size:13px;display:flex;justify-content:center;align-items:center;gap:4px;border-radius:8px;border-color:transparent;background:rgba(127,127,127,.12)}
+  #rtabs{display:flex;gap:4px;position:sticky;top:-10px;margin:-10px -12px 8px;padding:8px 12px;background:var(--panel-solid);z-index:3;border-bottom:1px solid var(--hline);border-radius:14px 14px 0 0}
+  #rtabs button{flex:1;margin:0;padding:6px 4px;font-size:12px;white-space:nowrap;min-width:0;overflow:hidden;display:flex;justify-content:center;align-items:center;gap:4px;border-radius:8px;border-color:transparent;background:rgba(127,127,127,.12)}
+  /* 雲端訓練嘅 5 個任務卡：一行一個（#rlcBox 提高優先級，蓋過 rl-cloud.js 注入嘅 2 欄 grid） */
+  #rlcBox .rlc-tasks{grid-template-columns:1fr}
+  #rlcBox .rlc-task{min-width:0}
   #rtabs button.on{background:var(--accent);color:#fff}
   .btnrow{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
   .btnrow button{padding:5px 9px;font-size:12px;margin:0;border-radius:8px}
