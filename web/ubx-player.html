@@ -17,11 +17,6 @@
   .hud{position:fixed;z-index:10;background:var(--panel);border:1px solid var(--panel-bd);color:var(--text);
     border-radius:12px;padding:10px 12px;box-shadow:0 2px 12px var(--shadow);
     backdrop-filter:blur(6px);font-size:14px}
-  #leftcol{position:fixed;top:10px;left:10px;bottom:70px;width:302px;display:flex;gap:8px;flex-direction:column;z-index:10}
-  #leftcol .hud{position:static}
-#leftpanel{flex:1 1 auto;min-height:150px;display:flex;gap:8px;flex-direction:column;overflow:hidden}
-#leftpanel h1{font-size:17px;margin:0;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-#leftpanel h1 button{padding:3px 7px;font-size:12px;border-radius:8px;margin:0;font-weight:700;white-space:nowrap}
 #ikSquatRow,#ikYSquatRow,#ikSplitRow,#ikFSplitRow{display:none;align-items:center;gap:5px;font-size:12px;white-space:nowrap;margin:4px 0 0}
 #ikSquatRow input[type=range],#ikYSquatRow input[type=range],#ikSplitRow input[type=range],#ikFSplitRow input[type=range]{flex:1;min-width:40px;width:auto;margin:0}
 #ikSquatRow span,#ikYSquatRow span,#ikSplitRow span,#ikFSplitRow span{flex:none;width:76px}
@@ -47,28 +42,14 @@
 .toi span{flex:none;width:20px;white-space:nowrap}
 .toi input{flex:1;min-width:38px;width:auto;font-size:11px;padding:1px 2px;text-align:right}
 .toi i{font-style:normal;color:var(--muted);font-size:10px}
-#offlinebox label span{white-space:nowrap}
 #leftpanel .foot{font-size:11px}
 #leftpanel .foot:empty{display:none}
 #pose{white-space:nowrap;overflow-x:auto;font-size:11px;display:none}
-  #rightpanel{top:10px;right:10px;width:340px;max-width:48vw;bottom:70px;overflow-y:auto}
-  #rightpanel h2{font-size:14px;margin:6px 0 2px;display:flex;align-items:center;gap:2px;flex-wrap:wrap;white-space:nowrap}
-  #rightpanel h2 button{padding:3px 7px;font-size:12px;margin:0}
   #servos{display:flex;gap:12px}
   #servos .svcol{flex:1;min-width:0}
-  #views{display:flex;gap:2px;flex-wrap:nowrap;margin:4px 0 2px}
-  #views button{margin:1px;padding:4px 2px;font-size:12px;flex:1;min-width:0}
-  #playbar{left:50%;bottom:10px;transform:translateX(-50%);width:min(980px,calc(100vw - 28px));
-    display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
-#playbar .pbtn{width:36px;height:36px;padding:0;font-size:15px;border-radius:10px;margin:0}
-#playbar .pbtn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
-#playbar .pbtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-#playbar .pbtn.txt{width:auto;padding:0 8px;font-size:12px;font-weight:700}
   #seekrow{display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;min-width:0}
   #seekrow input[type=range]{flex:1;min-width:60px;width:auto;margin:0}
   #meta{overflow:hidden;text-overflow:ellipsis}
-  #spdwrap{white-space:nowrap;font-size:13px}
-  #spdwrap input[type=range]{width:74px}
   .svr{display:flex;align-items:center;gap:4px;font-size:12px;padding:1px 0}
   .svr .nm{width:88px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .svr input[type=range]{flex:1;min-width:30px;width:auto;margin:0}
@@ -93,16 +74,78 @@
   #loadbar{height:8px;background:var(--loadbg);border-radius:4px;overflow:hidden;margin-top:2px;width:100%}
   #loadfill{height:100%;width:0%;background:var(--accent)}
   small{color:var(--muted)}
-  /* ---- 手機／平板（窄過 820px）：h1 搬上頂 bar，左右 panel 變 drawer ---- */
-  #mtop{display:none}
+
+  /* ================= 新版界面（v2）================= */
+  :root{--top:66px;--bot:88px}
+  button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  /* ---- 頂欄：工具 + 視角 + 語言/主題 ---- */
+  #topbar{top:10px;left:10px;right:10px;height:46px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:5px 10px;z-index:40}
+  #brand{display:flex;align-items:center;gap:7px;font-weight:700;font-size:15px;white-space:nowrap;flex:none}
+  #brand .logo{font-size:20px;line-height:1}
+  #toolbar{display:flex;align-items:center;gap:10px;margin:0 auto;min-width:0}
+  .grp{display:flex;align-items:center;gap:2px;background:rgba(127,127,127,.12);border-radius:10px;padding:2px;flex:none}
+  .tb{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;font-size:13px;margin:0;border:1px solid transparent;background:transparent;border-radius:8px;white-space:nowrap;min-height:32px;box-sizing:border-box}
+  .tb:hover{background:rgba(127,127,127,.2)}
+  .tb.on,.tb.on:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .tb .ic{font-size:15px;line-height:1}
+  .grp.views .tb{padding:5px 9px;min-width:32px;justify-content:center}
+  #topright{display:flex;gap:4px;align-items:center;flex:none}
+  #topright button{margin:0;padding:5px 10px;font-size:13px;border-radius:8px;min-height:32px;box-sizing:border-box}
+  #mtabs{display:none}
+  @media (max-width:1180px){ .tb .lb{display:none} .tb{padding:5px 9px} }
+  /* ---- 左：動作 ---- */
+  #leftcol{position:fixed;top:var(--top);left:10px;bottom:var(--bot);width:290px;display:flex;gap:8px;flex-direction:column;z-index:10}
+  #leftcol .hud{position:static}
+  #leftpanel{flex:1 1 auto;min-height:150px;display:flex;gap:8px;flex-direction:column;overflow:hidden}
+  .sec{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.3px;margin:2px 0 -2px;display:flex;align-items:center;gap:6px}
+  #offlinebox{font-size:12px;border:1px dashed var(--btn-bd);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;background:var(--log-bg)}
+  #offlinebox label{cursor:pointer;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+  #offlinebox label span{white-space:nowrap}
+  #loadbar{height:4px;margin:0;flex:none}
+  #file{font-size:12px;color:var(--muted);width:100%}
+  #file::file-selector-button{padding:6px 12px;margin:0 8px 0 0;font-size:13px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+  #file::file-selector-button:hover{background:var(--accent);color:#fff}
+  #actSearch{padding:7px 10px;border-radius:8px;border:1px solid var(--btn-bd);background:var(--log-bg);color:var(--text);font-size:13px;width:100%;box-sizing:border-box}
+  #actList{min-height:90px}
+  #actList .ai{padding:7px 9px;font-size:13px}
+  #trackRow{display:flex;align-items:center;gap:6px;font-size:13px}
+  #trackRow select{flex:1;min-width:0;padding:5px;border-radius:8px}
+  /* ---- 右：分頁面板 ---- */
+  #rightpanel{top:var(--top);right:10px;width:340px;max-width:48vw;bottom:var(--bot);overflow-y:auto;box-sizing:border-box}
+  #rtabs{display:flex;gap:4px;position:sticky;top:-10px;margin:-10px -12px 8px;padding:8px 12px;background:var(--panel);z-index:3;border-bottom:1px solid var(--hline);border-radius:14px 14px 0 0}
+  #rtabs button{flex:1;margin:0;padding:6px 4px;font-size:13px;display:flex;justify-content:center;align-items:center;gap:4px;border-radius:8px;border-color:transparent;background:rgba(127,127,127,.12)}
+  #rtabs button.on{background:var(--accent);color:#fff}
+  .btnrow{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
+  .btnrow button{padding:5px 9px;font-size:12px;margin:0;border-radius:8px}
+  .hint{border:1px dashed var(--btn-bd);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted);margin-bottom:8px}
+  .hint b{color:var(--text);display:block;margin-bottom:4px;font-size:14px}
+  .hint p{margin:0 0 8px;line-height:1.5}
+  .hint button{margin:0}
+  #mjbox{display:none;font-size:12px;border:1px solid var(--panel-bd);border-radius:10px;padding:6px 8px;margin:0 0 6px;flex-direction:column;gap:4px;background:var(--log-bg)}
+  #servos{display:flex;gap:12px}
+  .svr{padding:2px 0}
+  /* ---- 底：播放列 ---- */
+  #playbar{left:50%;bottom:10px;transform:translateX(-50%);width:min(980px,calc(100vw - 28px));box-sizing:border-box;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:8px 14px}
+  #playbar .ctl{display:flex;align-items:center;gap:6px}
+  #playbar .pbtn{width:38px;height:38px;padding:0;font-size:16px;border-radius:10px;margin:0}
+  #playbar .pbtn.primary{width:48px;height:48px;font-size:20px;border-radius:50%}
+  #playbar .pbtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  #scrub{height:22px}
+  #spdwrap{white-space:nowrap;font-size:13px;display:flex;align-items:center;gap:6px}
+  #spdwrap input[type=range]{width:90px;margin:0}
+  /* ---- 拖放 .ubx ---- */
+  #dropMask{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(37,99,235,.22);border:3px dashed var(--accent);box-sizing:border-box;font-size:22px;font-weight:700;pointer-events:none}
+  #dropMask span{background:var(--panel);padding:14px 26px;border-radius:14px;border:1px solid var(--panel-bd)}
+  /* ---- 手機／平板（窄過 820px）：頂欄兩行，左右 panel 變 drawer ---- */
   @media (max-width:820px){
-    #mtop{display:flex;flex-wrap:wrap;align-items:center;gap:6px;position:fixed;left:6px;right:6px;top:6px;z-index:45;
-      background:var(--panel);border:1px solid var(--panel-bd);border-radius:10px;padding:4px 6px;box-shadow:0 2px 12px var(--shadow)}
-    #mtop h1{font-size:15px;margin:0;display:flex;gap:4px;align-items:center;flex-wrap:nowrap}
-    #mtop h1 button{padding:3px 7px;font-size:12px;border-radius:8px;margin:0;font-weight:700;white-space:nowrap}
+    :root{--top:104px}
+    #topbar{top:6px;left:6px;right:6px;height:auto;flex-wrap:wrap;row-gap:4px;padding:5px 8px}
+    #brand .t{display:none}
     #mtabs{display:flex;gap:4px;margin-left:auto}
-    #mtabs button{padding:4px 10px;font-size:12px;margin:0}
-    #mtop,#leftcol,#rightpanel,#playbar{box-sizing:border-box}
+    #mtabs button{padding:5px 11px;font-size:13px;margin:0;min-height:32px}
+    #toolbar{order:3;width:100%;margin:0;gap:6px;overflow-x:auto;padding-bottom:2px}
+    .tb .lb{display:inline}
+    #topbar,#leftcol,#rightpanel,#playbar{box-sizing:border-box}
     #leftcol{top:auto;bottom:98px;left:6px;width:min(88vw,330px);height:58vh;z-index:35;display:none}
     #rightpanel{top:auto;bottom:98px;left:auto;right:6px;width:min(88vw,340px);max-width:none;max-height:58vh;z-index:35;display:none}
     html.mobL #leftcol{display:flex}
@@ -110,9 +153,8 @@
     #playbar{width:calc(100vw - 12px);left:50%;bottom:6px;grid-template-columns:auto 1fr;gap:4px 8px;padding:6px 8px}
     #playbar .ctl{grid-column:1;grid-row:1}
     #seekrow{grid-column:2;grid-row:1}
-    #spdwrap{grid-column:1 / span 2;grid-row:2;text-align:right}
+    #spdwrap{grid-column:1 / span 2;grid-row:2;justify-content:flex-end}
     #spdwrap input[type=range]{width:40vw;max-width:220px}
-    #rightpanel h2 button,#views button{font-size:11px}
     .svr .nm{width:74px}
   }
 </style>
@@ -122,17 +164,46 @@
 </head>
 <body>
 <canvas id="gl"></canvas>
-<div id="mtop"><div id="mtabs"><button id="mobLBtn" onclick="toggleMob('l')" data-i18n="mob_actions" title="動作">動作</button><button id="mobRBtn" onclick="toggleMob('r')" data-i18n="mob_servos" title="舵機">舵機</button></div></div>
+<div id="dropMask"><span data-i18n="drop_here">放開滑鼠載入 .ubx 動作檔</span></div>
 
+<!-- 頂欄：工具 · 視角 · 語言／主題（手機版另有「動作／控制」兩個分頁掣） -->
+<div class="hud" id="topbar">
+  <div id="brand"><span class="logo">🤖</span><span class="t" data-i18n="brand">Alpha2 播放器</span></div>
+  <div id="mtabs"><button id="mobLBtn" onclick="toggleMob('l')" data-i18n="mob_actions" title="動作">動作</button><button id="mobRBtn" onclick="toggleMob('r')" data-i18n="mob_ctrl" title="控制">控制</button></div>
+  <div id="toolbar">
+    <div class="grp" role="group">
+      <button class="tb" id="anchorBtn" onclick="toggleAnchor()" data-i18n-title="anchor" title="腳部錨定：固定支撐腳位置，鞋底貼地"><span class="ic">⚓</span><span class="lb" data-i18n="anchor_b">錨定</span></button>
+      <button class="tb" id="comBtn" onclick="toggleCom()" data-i18n-title="com_title" title="顯示質心（用 URDF inertial 質量計）"><span class="ic">🎯</span><span class="lb" data-i18n="com_b">質心</span></button>
+      <button class="tb" id="ikBtn" onclick="toggleIK()" data-i18n-title="ik_title" title="IK：拖手／腳藍點擺位；拖綠色骨盆點＝拖身體（雙腳釘地、鞠躬／重心轉移）"><span class="ic">✋</span><span class="lb" data-i18n="ik_b">IK</span></button>
+      <button class="tb" id="mjBtn" onclick="MJSIM.toggle()" data-i18n-title="mj_title" title="MuJoCo WASM 物理模擬"><span class="ic">⚙️</span><span class="lb" data-i18n="mj_b">物理</span></button>
+    </div>
+    <div class="grp views" id="views" role="group">
+      <button class="tb" onclick="setView('front')" data-i18n="v_front" data-i18n-title="t_front" title="前面">前</button>
+      <button class="tb" onclick="setView('back')" data-i18n="v_back" data-i18n-title="t_back" title="後面">後</button>
+      <button class="tb" onclick="setView('left')" data-i18n="v_left" data-i18n-title="t_left" title="左面">左</button>
+      <button class="tb" onclick="setView('right')" data-i18n="v_right" data-i18n-title="t_right" title="右面">右</button>
+      <button class="tb" onclick="setView('top')" data-i18n="v_top" data-i18n-title="t_top" title="頂面">頂</button>
+      <button class="tb" onclick="setView('bottom')" data-i18n="v_bottom" data-i18n-title="t_bottom" title="底面">底</button>
+      <button class="tb" onclick="setView('home')" title="Default view">⌂</button>
+    </div>
+  </div>
+  <div id="topright">
+    <button id="langBtn" onclick="toggleLang()" title="中文 / English">EN</button>
+    <button id="themeBtn" onclick="toggleTheme()" data-i18n-title="theme_title" title="黑/白主題">🌙</button>
+  </div>
+</div>
+
+<!-- 左：載入 + 動作清單 -->
 <div id="leftcol"><div class="hud" id="leftpanel">
-<h1><button id="langBtn" onclick="toggleLang()" title="中文 / English">EN</button><button id="themeBtn" onclick="toggleTheme()" data-i18n-title="theme_title" title="黑/白主題">🌙</button><button id="anchorBtn" onclick="toggleAnchor()" data-i18n="anchor_b" data-i18n-title="anchor" title="腳部錨定：固定支撐腳位置，鞋底貼地">錨定</button><button id="comBtn" onclick="toggleCom()" data-i18n="com_b" data-i18n-title="com_title" title="顯示質心（用 URDF inertial 質量計）">質心</button><button id="ikBtn" onclick="toggleIK()" data-i18n="ik_b" data-i18n-title="ik_title" title="IK：拖手／腳藍點擺位；拖綠色骨盆點＝拖身體（雙腳釘地、鞠躬／重心轉移）">IK</button><button id="mjBtn" onclick="MJSIM.toggle()" data-i18n="mj_b" data-i18n-title="mj_title" title="MuJoCo WASM 物理模擬">物理</button></h1>
-<div id="offlinebox" style="font-size:12px;border:1px dashed #999;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px">
+<div id="loadbar" data-i18n-title="mesh_title" title="mesh 載入進度（首次 44MB）"><div id="loadfill"></div></div>
+<div class="sec">📂 <span data-i18n="sec_load">載入</span></div>
+<div id="offlinebox">
 <label style="cursor:pointer;display:flex;align-items:center;gap:6px"><span data-i18n="off_dir">📁 選擇模型資料夾</span><span id="offcount" class="mono" style="margin-left:auto;color:var(--muted2)"></span>
 <input type="file" id="offDir" webkitdirectory multiple style="display:none" data-i18n-title="off_dir_title" title="揀成個 alpha2_description：入面有 meshes/visual 同 actions（連 manifest/meta/mp3）"></label>
 <div id="offstat" class="mono" style="color:var(--ok);display:none"></div>
-<div id="loadbar" data-i18n-title="mesh_title" title="mesh 載入進度（首次 44MB）"><div id="loadfill"></div></div>
 </div>
 <input type="file" id="file" accept=".ubx" data-i18n-title="file_title" title="由部機 /sdcard/actions/ 抄出嚟嘅 .ubx">
+<div class="sec">🎬 <span data-i18n="sec_actions">揀動作</span></div>
 <input type="text" id="actSearch" style="display:none" data-i18n-title="act_search_t" title="打名／檔案編號搵動作">
 <div id="actList"></div>
 <div id="trackRow" style="display:none;font-size:13px"><span data-i18n="track">軌道</span> <select id="trackSel" onchange="pickTrack(this.value)"></select></div>
@@ -141,23 +212,31 @@
 <div class="mono foot" id="pose"></div>
 </div></div>
 
+<!-- 右：分頁（舵機 / 姿勢 IK / 物理） -->
 <div class="hud" id="rightpanel">
-<div id="views">
-<button onclick="setView('front')" data-i18n="v_front" data-i18n-title="t_front" title="前面">前</button>
-<button onclick="setView('back')" data-i18n="v_back" data-i18n-title="t_back" title="後面">後</button>
-<button onclick="setView('left')" data-i18n="v_left" data-i18n-title="t_left" title="左面">左</button>
-<button onclick="setView('right')" data-i18n="v_right" data-i18n-title="t_right" title="右面">右</button>
-<button onclick="setView('top')" data-i18n="v_top" data-i18n-title="t_top" title="頂面">頂</button>
-<button onclick="setView('bottom')" data-i18n="v_bottom" data-i18n-title="t_bottom" title="底面">底</button>
-<button onclick="setView('home')" title="Default view">⌂</button>
+<div id="rtabs" role="tablist">
+  <button type="button" role="tab" data-tab="servos" class="on"><span>🎛</span><span data-i18n="tab_servos">舵機</span></button>
+  <button type="button" role="tab" data-tab="pose"><span>🧍</span><span data-i18n="tab_pose">姿勢</span></button>
+  <button type="button" role="tab" data-tab="phys"><span>⚙️</span><span data-i18n="tab_phys">物理／訓練</span></button>
 </div>
-<div id="mjbox" style="display:none;font-size:12px;border:1px dashed #999;border-radius:8px;padding:4px 6px;margin:4px 0;flex-direction:column;gap:3px">
-<div style="display:flex;align-items:center;gap:4px"><b data-i18n="mj_name">MuJoCo</b><span id="mjstat" class="mono" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px"></span><button style="padding:2px 6px;font-size:11px;margin:0" onclick="MJSIM.reset()" data-i18n="mj_reset" data-i18n-title="mj_reset_t" title="重置">重置</button><button style="padding:2px 6px;font-size:11px;margin:0" onclick="MJSIM.push()" data-i18n="mj_push" data-i18n-title="mj_push_t" title="推">推</button></div>
-<label style="display:flex;align-items:center;gap:6px"><span data-i18n="mj_mu" data-i18n-title="mj_mu_t" title="摩擦 μ">μ</span><input type="range" id="mjMu" min="0.1" max="1.5" step="0.05" value="0.5" style="flex:1;min-width:0;margin:0" oninput="MJSIM.setMu(this.value)"><b id="mjMuV" class="mono" style="flex:none;width:30px;text-align:right">0.50</b><input type="checkbox" id="mjWide" onchange="MJSIM.setWiden(this.checked)" style="margin:0 0 0 4px"><span data-i18n="mj_wide" data-i18n-title="mj_wide_t" title="行程 +15°">+15°</span></label>
-<div style="display:flex;align-items:center;gap:4px"><input type="file" id="mjPol" accept=".onnx,.json" multiple style="flex:1;min-width:0;font-size:11px" onchange="MJSIM.loadPolicy(this.files)"><button id="mjPolOn" disabled onclick="MJSIM.setPolicy(!MJSIM.pol.on)" data-i18n="mj_pol_play" data-i18n-title="mj_pol_play_t" title="開始" style="white-space:nowrap">▶ 開始</button></div>
+
+<div class="pane" id="paneServos" data-pane="servos">
+<div class="btnrow">
+<button onclick="servosZero()" data-i18n="zero_all" data-i18n-title="zero_title" title="套用 PC 軟件企姿（企直、手垂低）嘅 20 個 servo 值；唔會改 q_init">零位</button>
+<button onclick="servosHome()" data-i18n="home_all">回中</button>
+<button id="envBtn" onclick="toggleEnv()" data-i18n="env_range" data-i18n-title="env_title" title="用官方 203 招實測行程做 slider 範圍">官方行程</button>
+<button onclick="showJoints()" data-i18n="jinfo">ℹ 關節資料</button>
 </div>
-<div id="mjCmdRow" style="display:none;align-items:center;gap:6px;flex-wrap:wrap" data-i18n-title="mj_cmd_t" title="速度指令"><b data-i18n="mj_cmd">速度</b><label style="display:flex;align-items:center;gap:2px">vx<input type="range" id="mjCvx" min="-0.05" max="0.05" step="0.0025" value="0" oninput="MJSIM.cmdUI()" style="width:64px;margin:0"><b id="mjCvxV" class="mono" style="width:34px;text-align:right">0.00</b></label><label style="display:flex;align-items:center;gap:2px">vy<input type="range" id="mjCvy" min="-0.03" max="0.03" step="0.0015" value="0" oninput="MJSIM.cmdUI()" style="width:64px;margin:0"><b id="mjCvyV" class="mono" style="width:34px;text-align:right">0.00</b></label><label style="display:flex;align-items:center;gap:2px">wz<input type="range" id="mjCwz" min="-0.4" max="0.4" step="0.02" value="0" oninput="MJSIM.cmdUI()" style="width:64px;margin:0"><b id="mjCwzV" class="mono" style="width:34px;text-align:right">0.00</b></label><button style="padding:2px 6px;font-size:11px;margin:0" onclick="MJSIM.setCmd(0,0,0)">0</button></div>
-<h2><span data-i18n="servos">舵機</span> <button onclick="servosZero()" data-i18n="zero_all" data-i18n-title="zero_title" title="套用 PC 軟件企姿（企直、手垂低）嘅 20 個 servo 值；唔會改 q_init">零位</button> <button onclick="servosHome()" data-i18n="home_all">回中</button> <button id="envBtn" onclick="toggleEnv()" data-i18n="env_range" data-i18n-title="env_title" title="用官方 203 招實測行程做 slider 範圍">官方行程</button> <button onclick="showJoints()" data-i18n="jinfo">ℹ 關節資料</button></h2>
+<div id="servos"><div class="svcol" id="svcol1"></div></div>
+<details id="tmpOffBox">
+<summary data-i18n-title="tmp_off_title" title="offset：改 q_init_deg；有效 offset = q_init_deg − pc_init_angle，即時預覽，唔會寫入模型"><span data-i18n="tmp_off">offset</span><b id="tmpOffOn" class="mono"></b></summary>
+<div class="tmp-head"><button onclick="resetTmpOff()" data-i18n="tmp_off_reset">還原 URDF</button></div>
+<div id="tmpOffGrid"></div>
+</details>
+</div>
+
+<div class="pane" id="panePose" data-pane="pose" hidden>
+<div class="hint" id="ikHint"><b data-i18n="ik_hint_t">拖動公仔擺姿勢</b><p data-i18n="ik_hint_p">開啟 IK 後，可以直接喺 3D 畫面拖手／腳嘅藍點，或者用呢度嘅滑桿一鍵做出蹲、劈腿、踢腿等姿勢。建議同時開「錨定」。</p><button class="primary" onclick="toggleIK()" data-i18n="ik_hint_btn">開啟 IK</button></div>
 <div id="ikLaughSquatRow">
 <span data-i18n="ik_n_squatlean">蹲仰</span>
 <input type="range" id="ikLaughSquat" min="-100" max="100" step="1" value="0" oninput="setIkLaughSquat(this.value)" data-i18n-title="ik_laughsquat_title" title="蹲仰：-100＝大笑（最大後仰、雙臂高舉）；0＝中立；+100＝蹲下（手垂低、深蹲）；腳掌貼地（建議開錨定）">
@@ -218,20 +297,26 @@
 <input type="range" id="ikLaugh" min="0" max="100" step="1" value="0" oninput="setIkLaugh(this.value)" data-i18n-title="ik_laugh_title" title="重現官方「大笑」（1487230160190）：0＝企姿，100＝最大後仰、雙臂高舉；手／腳末端目標逐點 IK 解，腳掌貼地（建議開錨定）">
 <b id="ikLaughV" class="mono" style="flex:none;width:44px;text-align:right">0</b>
 </div>
-<details id="tmpOffBox">
-<summary data-i18n-title="tmp_off_title" title="offset：改 q_init_deg；有效 offset = q_init_deg − pc_init_angle，即時預覽，唔會寫入模型"><span data-i18n="tmp_off">offset</span><b id="tmpOffOn" class="mono"></b></summary>
-<div class="tmp-head"><button onclick="resetTmpOff()" data-i18n="tmp_off_reset">還原 URDF</button></div>
-<div id="tmpOffGrid"></div>
-</details>
-<div id="servos"><div class="svcol" id="svcol1"></div></div>
 </div>
 
+<div class="pane" id="panePhys" data-pane="phys" hidden>
+<div class="hint" id="physHint"><b data-i18n="phys_hint_t">MuJoCo 物理模擬</b><p data-i18n="phys_hint_p">模擬公仔受重力同摩擦力嘅真實動作，可以推一推、跑強化學習策略。首次開啟要下載模擬引擎。</p><button class="primary" onclick="MJSIM.toggle()" data-i18n="phys_hint_btn">開始模擬</button></div>
+<div id="mjbox">
+<div style="display:flex;align-items:center;gap:4px"><b data-i18n="mj_name">MuJoCo</b><span id="mjstat" class="mono" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px"></span><button style="padding:2px 6px;font-size:11px;margin:0" onclick="MJSIM.reset()" data-i18n="mj_reset" data-i18n-title="mj_reset_t" title="重置">重置</button><button style="padding:2px 6px;font-size:11px;margin:0" onclick="MJSIM.push()" data-i18n="mj_push" data-i18n-title="mj_push_t" title="推">推</button></div>
+<label style="display:flex;align-items:center;gap:6px"><span data-i18n="mj_mu" data-i18n-title="mj_mu_t" title="摩擦 μ">μ</span><input type="range" id="mjMu" min="0.1" max="1.5" step="0.05" value="0.5" style="flex:1;min-width:0;margin:0" oninput="MJSIM.setMu(this.value)"><b id="mjMuV" class="mono" style="flex:none;width:30px;text-align:right">0.50</b><input type="checkbox" id="mjWide" onchange="MJSIM.setWiden(this.checked)" style="margin:0 0 0 4px"><span data-i18n="mj_wide" data-i18n-title="mj_wide_t" title="行程 +15°">+15°</span></label>
+<div style="display:flex;align-items:center;gap:4px"><input type="file" id="mjPol" accept=".onnx,.json" multiple style="flex:1;min-width:0;font-size:11px" onchange="MJSIM.loadPolicy(this.files)"><button id="mjPolOn" disabled onclick="MJSIM.setPolicy(!MJSIM.pol.on)" data-i18n="mj_pol_play" data-i18n-title="mj_pol_play_t" title="開始" style="white-space:nowrap">▶ 開始</button></div>
+</div>
+<div id="mjCmdRow" style="display:none;align-items:center;gap:6px;flex-wrap:wrap" data-i18n-title="mj_cmd_t" title="速度指令"><b data-i18n="mj_cmd">速度</b><label style="display:flex;align-items:center;gap:2px">vx<input type="range" id="mjCvx" min="-0.05" max="0.05" step="0.0025" value="0" oninput="MJSIM.cmdUI()" style="width:64px;margin:0"><b id="mjCvxV" class="mono" style="width:34px;text-align:right">0.00</b></label><label style="display:flex;align-items:center;gap:2px">vy<input type="range" id="mjCvy" min="-0.03" max="0.03" step="0.0015" value="0" oninput="MJSIM.cmdUI()" style="width:64px;margin:0"><b id="mjCvyV" class="mono" style="width:34px;text-align:right">0.00</b></label><label style="display:flex;align-items:center;gap:2px">wz<input type="range" id="mjCwz" min="-0.4" max="0.4" step="0.02" value="0" oninput="MJSIM.cmdUI()" style="width:64px;margin:0"><b id="mjCwzV" class="mono" style="width:34px;text-align:right">0.00</b></label><button style="padding:2px 6px;font-size:11px;margin:0" onclick="MJSIM.setCmd(0,0,0)">0</button></div>
+</div>
+</div>
+
+<!-- 底：播放列 -->
 <div class="hud" id="playbar">
 <div class="ctl">
-<button class="pbtn primary" id="playBtn" onclick="togglePlay()" disabled>▶</button>
 <button class="pbtn" onclick="stop()" title="停止／返回開頭">⏹</button>
-<button class="pbtn" id="loopBtn" onclick="toggleLoop()" data-i18n-title="loop_title" title="循環播">🔁</button>
-<button class="pbtn" id="muteBtn" onclick="toggleMute()" data-i18n-title="mute_title" title="靜音">🔊</button>
+<button class="pbtn primary" id="playBtn" onclick="togglePlay()" disabled title="播放／暫停（空白鍵）">▶</button>
+<button class="pbtn" id="loopBtn" onclick="toggleLoop()" data-i18n-title="loop_title" title="循環播（L）">🔁</button>
+<button class="pbtn" id="muteBtn" onclick="toggleMute()" data-i18n-title="mute_title" title="靜音（M）">🔊</button>
 </div>
 <div id="seekrow" class="mono"><span id="tcur">0.0</span><span>s</span> <input type="range" id="scrub" min="0" max="1000" value="0"> <span id="ttot">0.0</span><span>s</span> · <span id="meta"><span data-i18n="frame">第</span> <span id="fcur">-</span>/<span id="ftot">-</span> <span data-i18n="frames">格</span></span></div>
 <div id="spdwrap"><span data-i18n="speed">速度</span> <input type="range" id="spd" min="0.5" max="2" step="0.01" value="1" oninput="setSpeed()"> <span id="spdv">1x</span></div>
@@ -351,6 +436,20 @@ tmp_off_changed:{zh:'已改',en:'changed'},
   j_torque:{zh:'扭力（規格）',en:'Torque (spec)'},
   j_cal:{zh:'校準範圍',en:'Calibrated range'},
   j_home:{zh:'中位',en:'Home'},
+  brand:{zh:'Alpha2 播放器',en:'Alpha2 Player'},
+  sec_load:{zh:'載入',en:'Load'},
+  sec_actions:{zh:'揀動作',en:'Pick an action'},
+  mob_ctrl:{zh:'控制',en:'Controls'},
+  tab_servos:{zh:'舵機',en:'Servos'},
+  tab_pose:{zh:'姿勢',en:'Pose'},
+  tab_phys:{zh:'物理／訓練',en:'Sim & Train'},
+  ik_hint_t:{zh:'拖動公仔擺姿勢',en:'Drag the robot into a pose'},
+  ik_hint_p:{zh:'開啟 IK 後，可以直接喺 3D 畫面拖手／腳嘅藍點，或者用呢度嘅滑桿一鍵做出蹲、劈腿、踢腿等姿勢。建議同時開「錨定」。',en:'Turn on IK, then drag the blue hand/foot dots in the 3D view, or use the sliders here for squat, splits, kicks and more. Anchor is recommended.'},
+  ik_hint_btn:{zh:'開啟 IK',en:'Turn on IK'},
+  phys_hint_t:{zh:'MuJoCo 物理模擬',en:'MuJoCo physics'},
+  phys_hint_p:{zh:'模擬公仔受重力同摩擦力嘅真實動作，可以推一推、跑強化學習策略。首次開啟要下載模擬引擎。',en:'Simulate the robot under gravity and friction: push it, or run a trained RL policy. The engine downloads on first use.'},
+  phys_hint_btn:{zh:'開始模擬',en:'Start simulation'},
+  drop_here:{zh:'放開滑鼠載入 .ubx 動作檔',en:'Drop to load the .ubx file'},
 };
 var uiLang='zh';
 try{uiLang=localStorage.getItem('ubx_lang')||'zh';}catch(e){}
@@ -1554,6 +1653,7 @@ function syncToggles(){
     var row=document.getElementById(id);
     if(row) row.style.display=ikOn?'flex':'none';
   });
+  var ih=document.getElementById('ikHint'); if(ih) ih.style.display=ikOn?'none':'';
 }
 function toggleAnchor(){setAnchor(!anchorOn); syncToggles();}
 function toggleCom(){setCom(!comOn); syncToggles();}
@@ -2294,7 +2394,7 @@ try{
   }
 }catch(e){}
 log('就緒。mesh 載入中（21 件）… 揀 .ubx 開播。');
-// ---- 手機／平板 layout：h1 搬上頂 bar，左右 panel 變 drawer ----
+// ---- 手機／平板 layout：左右 panel 變 drawer ----
 var mqMobile=window.matchMedia('(max-width: 820px)');
 function syncMobTabs(){
   var c=document.documentElement.classList;
@@ -2305,14 +2405,7 @@ function syncMobTabs(){
 function applyMobileLayout(){
   var mob=mqMobile.matches;
   document.documentElement.classList.toggle('mobile',mob);
-  var mtop=document.getElementById('mtop'), tabs=document.getElementById('mtabs'), lp=document.getElementById('leftpanel');
-  var h1=document.querySelector('#mtop h1')||document.querySelector('#leftpanel h1');
-  if(!h1||!mtop||!tabs||!lp) return;
-  if(mob){ if(h1.parentNode!==mtop) mtop.insertBefore(h1,tabs); }
-  else{
-    if(h1.parentNode!==lp) lp.insertBefore(h1,lp.firstChild);
-    document.documentElement.classList.remove('mobL','mobR');
-  }
+  if(!mob) document.documentElement.classList.remove('mobL','mobR');
   syncMobTabs();
   if(window.setView){ try{setView('home');}catch(e){} }
 }
@@ -2327,7 +2420,7 @@ applyMobileLayout();
 window.toggleMob=toggleMob;
 syncToggles();
 </script>
-<script src="mj-sim.js?v=20261103"></script>
+<script src="mj-sim.js?v=20261203"></script>
 <script src="rl-cloud.js?v=20261202"></script>
 <script>
 // ===== 大笑 IK slider：喺「IK」slider 組度加一條「大笑」（0–100）=====
@@ -2692,6 +2785,54 @@ syncToggles();
   make({id:'ikHamlet',fn:'setIkHamlet',flip:true,pose:[71,164,150,166,34,90,144,57,139,133,141,134,176,101,101,127,120,120,84,120]});
   // 跪姿前傾：1509004889922.ubx（前伸展式）第 8 格（index 7）
   make({id:'ikKneel',fn:'setIkKneel',pose:[195,205,117,55,35,123,169,175,115,201,139,117,187,177,105,115,120,120,120,120]});
+})();
+</script>
+
+<script>
+// ---- UI v2：右面板分頁、快捷鍵、拖放 .ubx ----
+(function(){
+  function $(id){return document.getElementById(id);}
+  var tabs=document.querySelectorAll('#rtabs [data-tab]'), panes=document.querySelectorAll('#rightpanel [data-pane]');
+  function showTab(name){
+    Array.prototype.forEach.call(tabs,function(b){var on=b.getAttribute('data-tab')===name;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});
+    Array.prototype.forEach.call(panes,function(p){p.hidden=p.getAttribute('data-pane')!==name;});
+    try{localStorage.setItem('ubx_tab',name);}catch(e){}
+  }
+  window.showTab=showTab;
+  Array.prototype.forEach.call(tabs,function(b){b.addEventListener('click',function(){showTab(b.getAttribute('data-tab'));});});
+  // 撳工具列「IK／物理」時自動跳去對應分頁（內聯 onclick 先行，之後先到呢度）
+  var ik=$('ikBtn'), mj=$('mjBtn');
+  if(ik) ik.addEventListener('click',function(){ if(ik.classList.contains('on')){ showTab('pose'); document.documentElement.classList.contains('mobile')&&document.documentElement.classList.add('mobR'); if(window.syncMobTabs) syncMobTabs(); } });
+  if(mj) mj.addEventListener('click',function(){ showTab('phys'); if(document.documentElement.classList.contains('mobile')){ document.documentElement.classList.add('mobR'); document.documentElement.classList.remove('mobL'); if(window.syncMobTabs) syncMobTabs(); } });
+  try{var st=localStorage.getItem('ubx_tab'); if(st==='servos') showTab('servos');}catch(e){}
+
+  // 用滑鼠撳完掣就放焦點，咁空白鍵先會控制播放（鍵盤操作 e.detail===0 保持原本行為）
+  document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('button'); if(b&&e.detail>0&&!b.disabled) b.blur(); });
+
+  // 快捷鍵：空白 播放／暫停，L 循環，M 靜音（喺輸入框打字時唔觸發）
+  document.addEventListener('keydown',function(e){
+    if(e.ctrlKey||e.metaKey||e.altKey) return;
+    var tg=e.target, tn=tg&&tg.tagName;
+    if(tn==='INPUT'&&tg.type!=='range'&&tg.type!=='checkbox'||tn==='TEXTAREA'||tn==='SELECT'||(tg&&tg.isContentEditable)) return;
+    if(tn==='BUTTON'&&(e.key===' '||e.key==='Enter')) return;      // 保持掣本身嘅空白／Enter 行為
+    var k=e.key;
+    if(k===' '||k==='Spacebar'){ var pb=$('playBtn'); if(pb&&!pb.disabled){ e.preventDefault(); if(tn==='INPUT') tg.blur(); window.togglePlay&&window.togglePlay(); } }
+    else if(k==='l'||k==='L'){ window.toggleLoop&&window.toggleLoop(); }
+    else if(k==='m'||k==='M'){ window.toggleMute&&window.toggleMute(); }
+  });
+
+  // 拖放 .ubx 到畫面
+  var mask=$('dropMask'), depth=0;
+  function hasFiles(e){var t=e.dataTransfer&&e.dataTransfer.types; return t&&Array.prototype.indexOf.call(t,'Files')>=0;}
+  window.addEventListener('dragenter',function(e){ if(!hasFiles(e)) return; e.preventDefault(); depth++; mask.style.display='flex'; });
+  window.addEventListener('dragover',function(e){ if(hasFiles(e)) e.preventDefault(); });
+  window.addEventListener('dragleave',function(e){ if(!hasFiles(e)) return; depth=Math.max(0,depth-1); if(!depth) mask.style.display='none'; });
+  window.addEventListener('drop',function(e){
+    if(!hasFiles(e)) return; e.preventDefault(); depth=0; mask.style.display='none';
+    var f=null, fs=e.dataTransfer.files; for(var i=0;i<fs.length;i++){ if(/\.ubx$/i.test(fs[i].name)){ f=fs[i]; break; } }
+    var inp=$('file'); if(!f||!inp) return;
+    try{ var dt=new DataTransfer(); dt.items.add(f); inp.files=dt.files; inp.dispatchEvent(new Event('change')); }catch(err){}
+  });
 })();
 </script>
 </body>

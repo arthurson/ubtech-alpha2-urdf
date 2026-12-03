@@ -425,7 +425,7 @@
   S.polSteps = async function (n) { for (var i = 0; i < n; i++) await ctl(); applyScene(); };   // deterministic stepping (tests / scripting)
   S.push = function () { var a = Math.random() * 2 * Math.PI, F = POL.uni ? 6 : 3; POL.pending = [F * Math.cos(a), F * Math.sin(a)]; };   // unified policies: 6 N for 0.1 s (the training default); legacy: 3 N for 20 ms
   S.pol = POL; S.polReset = polReset; S.polControl = ctl; S.UNI = UNI;   // (also used by the node parity test)
-  function box(show) { var b = $('mjbox'); if (b) b.style.display = show ? 'flex' : 'none'; var t = $('mjBtn'); if (t) t.classList.toggle('on', !!show); }
+  function box(show) { var b = $('mjbox'); if (b) b.style.display = show ? 'flex' : 'none'; var t = $('mjBtn'); if (t) t.classList.toggle('on', !!show); var h = $('physHint'); if (h) h.style.display = show ? 'none' : ''; }
   function redraw() { if (window.TRAJ && !manualAngles) drawAt(pauseMs); else poseMesh(manualAngles || lastAngles); }
   S.toggle = function () {
     if (S.on) {   // back to the kinematic player
