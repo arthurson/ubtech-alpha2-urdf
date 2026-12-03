@@ -4,14 +4,14 @@
  "task": "walk",
  "k": 3,
  "minutes": 330,
- "max_gens": 11,
+ "max_gens": 12,
  "patience_max": 3,
  "patience": 3,
  "seed": 0,
- "gen": 7,
+ "gen": 8,
  "sigma": 0.35,
- "stopped": true,
- "reason": "all candidates failed",
+ "stopped": false,
+ "reason": "",
  "champion": {
   "cfg": {
    "push_force": 6.0,
@@ -26,23 +26,23 @@
    "w_stand": 1.0,
    "w_air": 0.5,
    "w_step": 0.5,
-   "cmd_vx": 0.03,
-   "cmd_vy": 0.02,
-   "cmd_wz": 0.3
+   "cmd_vx": 0.024,
+   "cmd_vy": 0.016,
+   "cmd_wz": 0.24
   },
-  "score": 0.18315653511937416,
+  "score": 0.325,
   "eval": {
    "task": "walk",
    "clean": {
     "n": 8,
     "survive": 1.0,
-    "x_mean": 0.01835220401859183,
-    "x_std": 0.002389925887233548,
-    "y_abs": 0.012197334510154149,
-    "tilt_mean": 2.5066201782793787,
-    "tilt_max": 6.968669051245008,
-    "torque": 0.2571896291866348,
-    "x_target": 0.45
+    "x_mean": -0.029029011125041457,
+    "x_std": 0.005411654122331788,
+    "y_abs": 0.023686224037939872,
+    "tilt_mean": 4.535802992835752,
+    "tilt_max": 10.467489361699585,
+    "torque": 0.29318244171284036,
+    "x_target": 0.3600000000000001
    },
    "push": {
     "forces": [
@@ -54,37 +54,37 @@
     ],
     "steps": 5,
     "survive": [
-     1.0,
-     0.5833333333333334,
-     0.16666666666666666,
+     0.75,
+     0.25,
+     0.25,
      0.0,
      0.0
     ],
-    "mean": 0.35000000000000003,
-    "f50": 12.8,
+    "mean": 0.25,
+    "f50": 10.0,
     "disp": [
-     0.000952073785665027,
-     0.07046355320962298,
-     0.154369564091324,
-     0.188947328108892,
-     0.20155272010318728
+     0.04502014946441197,
+     0.16472337389263295,
+     0.15397936621677596,
+     0.2706797552681603,
+     0.26151855859588985
     ],
     "stepped": [
-     1.9166666666666667,
-     4.0,
-     3.75,
-     2.9166666666666665,
-     2.5
+     0.6666666666666666,
+     1.75,
+     2.1666666666666665,
+     2.0833333333333335,
+     1.6666666666666667
     ]
    },
-   "score": 0.4831565351193742,
-   "seconds": 27.9
+   "score": 0.325,
+   "seconds": 26.5
   },
-  "gen": 2,
-  "cand": 0,
-  "id": "g2c0",
-  "timesteps": 9378648,
-  "name": "walk-g2"
+  "gen": 7,
+  "cand": 1,
+  "id": "g7c1",
+  "timesteps": 2788936,
+  "name": "walk-g7"
  },
  "baseline": {
   "task": "walk",
@@ -676,8 +676,101 @@
    "timesteps": 13538108,
    "accepted": false,
    "failed": false
+  },
+  {
+   "gen": 7,
+   "id": "g7c0",
+   "cand": 0,
+   "cfg": {
+    "push_force": 6.0,
+    "push_steps": 5.0,
+    "push_prob": 0.7,
+    "w_tilt": 2.906,
+    "w_pose": 0.1,
+    "w_smooth": 0.02,
+    "w_torque": 0.001904,
+    "w_track": 1.0,
+    "w_up": 0.5,
+    "w_stand": 1.0,
+    "w_air": 0.5,
+    "w_step": 0.5,
+    "cmd_vx": 0.03,
+    "cmd_vy": 0.02,
+    "cmd_wz": 0.3
+   },
+   "score": 0.0,
+   "push_mean": 0.16666666666666666,
+   "f50": 9.333333333333332,
+   "tilt_mean": 7.83828838129904,
+   "x_mean": -0.007235837278796011,
+   "survive": 0.875,
+   "timesteps": 2480600,
+   "accepted": false,
+   "failed": false
+  },
+  {
+   "gen": 7,
+   "id": "g7c1",
+   "cand": 1,
+   "cfg": {
+    "push_force": 6.0,
+    "push_steps": 5.0,
+    "push_prob": 0.7,
+    "w_tilt": 2.906,
+    "w_pose": 0.1,
+    "w_smooth": 0.02,
+    "w_torque": 0.001904,
+    "w_track": 1.0,
+    "w_up": 0.5,
+    "w_stand": 1.0,
+    "w_air": 0.5,
+    "w_step": 0.5,
+    "cmd_vx": 0.024,
+    "cmd_vy": 0.016,
+    "cmd_wz": 0.24
+   },
+   "score": 0.325,
+   "push_mean": 0.25,
+   "f50": 10.0,
+   "tilt_mean": 4.535802992835752,
+   "x_mean": -0.029029011125041457,
+   "survive": 1.0,
+   "timesteps": 2788936,
+   "accepted": true,
+   "failed": false
+  },
+  {
+   "gen": 7,
+   "id": "g7c2",
+   "cand": 2,
+   "cfg": {
+    "push_force": 6.0,
+    "push_steps": 5.0,
+    "push_prob": 0.7,
+    "w_tilt": 2.427,
+    "w_pose": 0.1,
+    "w_smooth": 0.02,
+    "w_torque": 0.001744,
+    "w_track": 0.9795,
+    "w_up": 0.5,
+    "w_stand": 1.0,
+    "w_air": 1.074,
+    "w_step": 0.5,
+    "cmd_vx": 0.03,
+    "cmd_vy": 0.02,
+    "cmd_wz": 0.3223
+   },
+   "score": 0.23634686953145434,
+   "push_mean": 0.2166666666666667,
+   "f50": 10.285714285714286,
+   "tilt_mean": 9.126688982351638,
+   "x_mean": 0.015820973767730645,
+   "survive": 1.0,
+   "timesteps": 3564340,
+   "accepted": false,
+   "failed": false
   }
  ],
  "created": "2026-11-03T23:34:43Z",
- "updated": "2026-12-03T06:31:17Z"
+ "updated": "2026-12-03T15:46:55Z"
 }
