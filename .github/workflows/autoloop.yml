@@ -1,6 +1,6 @@
 name: autoloop
 # Automatic loop: train K candidates in parallel -> evaluate them (rl/evaluate.py) -> the controller (rl/autoloop.py) reviews the results,
-# keeps the best as champion, adjusts the next candidates' push / reward settings -> starts the next generation by itself.
+# keeps the best as champion, adjusts the next candidates' push / reward settings -> starts the next generation by itself ONLY when auto_next=true (default: one generation per run).
 # It stops when the target score is reached, after `patience` generations without improvement, after `max_generations`, or when you
 # cancel the running workflow (or add a file named STOP in loop/<task>/<loop_id>/ on the `policies` branch, or disable the workflow).
 # State: policies/loop/<task>/<loop_id>/state.json (+ champion/model.zip); the task is part of the path, so the same loop name can be used for different tasks without clashing. Every accepted champion is also published like a normal run
@@ -16,6 +16,7 @@ on:
       patience:        {description: 'Stop after this many generations in a row without improvement (only used when the loop is created)', default: '3'}
       seed:            {description: 'Random seed (only used when the loop is created)', default: '0'}
       restart:         {description: 'true = resume a STOPPED loop (patience used up / generation limit / all failed / STOP file): clears the stop, resets patience and runs max_generations MORE generations. The web panel sets this automatically', default: 'false'}
+      auto_next:       {description: 'true = when a generation finishes, start the next one by itself (a chain of runs, until the loop stops). false (default) = run ONE generation per run and wait for you to start the next', type: boolean, default: false}
 permissions:
   contents: write   # push results and state to the `policies` branch
   actions: write    # start the next generation (workflow_dispatch with GITHUB_TOKEN does create a run)
@@ -31,6 +32,7 @@ env:
   IN_PATIENCE: ${{ inputs.patience }}
   IN_SEED: ${{ inputs.seed }}
   IN_RESTART: ${{ inputs.restart }}
+  IN_AUTONEXT: ${{ inputs.auto_next }}
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -143,7 +145,7 @@ jobs:
           URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           TASK_OUT="${{ needs.plan.outputs.task }}"
           # each attempt starts from a fresh clone of `policies`, so concurrent loops / runs never produce merge conflicts
-          for i in 1 2 3 4; do
+          for i in 1 2 3 4 5 6 7 8; do
             rm -rf /tmp/pol /tmp/win; mkdir -p /tmp/win; : > /tmp/sel.out
             if git ls-remote --exit-code --heads "$URL" policies >/dev/null 2>&1; then git clone -q --depth 1 --branch policies "$URL" /tmp/pol
             else git init -q -b policies /tmp/pol && git -C /tmp/pol remote add origin "$URL"; fi
@@ -162,7 +164,7 @@ jobs:
             git -C /tmp/pol add -A
             git -C /tmp/pol diff --cached --quiet || git -C /tmp/pol commit -q -m "autoloop $LOOP_ID gen ${{ needs.plan.outputs.gen }}"
             if git -C /tmp/pol push -q origin policies; then cat /tmp/sel.out >> "$GITHUB_OUTPUT"; exit 0; fi
-            sleep 5
+            sleep $((RANDOM % 12 + 3))   # random back-off: several loops can finish at the same moment
           done
           echo "push to policies failed"; exit 1
       - name: Summary
@@ -177,13 +179,16 @@ jobs:
           for h in s['history'][-int(s['k']):]:
               print('| %s | %s | %s | %s | %s | %s | %s |' % (h['id'], h['score'] if h['score'] is None else round(h['score'], 3), h['push_mean'], h['tilt_mean'], h['x_mean'], h['accepted'], json.dumps(h['cfg'])))
           PY
+      - name: One generation done (auto_next is off, so nothing starts by itself)
+        if: ${{ steps.sel.outputs.stop == 'false' && !inputs.auto_next }}
+        run: echo "### Generation finished. auto_next is off, so the next generation was NOT started. Run it again with the same loop_id when you want the next one (or tick auto_next to chain them)." >> "$GITHUB_STEP_SUMMARY"
       - name: Start the next generation
-        if: steps.sel.outputs.stop == 'false'
+        if: ${{ steps.sel.outputs.stop == 'false' && inputs.auto_next }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in 1 2 3; do
-            gh workflow run autoloop.yml --ref "$GITHUB_REF_NAME" -f loop_id="$LOOP_ID" -f task="$TASK_OUT" && { echo "Next generation of '$LOOP_ID' started." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+            gh workflow run autoloop.yml --ref "$GITHUB_REF_NAME" -f loop_id="$LOOP_ID" -f task="$TASK_OUT" -f auto_next=true && { echo "Next generation of '$LOOP_ID' started." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
             sleep 10
           done
           echo "::error title=Could not start the next generation::gh workflow run failed 3 times. Check Settings > Actions > General > Workflow permissions, then resume with restart=true."
