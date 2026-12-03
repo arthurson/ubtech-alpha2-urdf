@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import alpha2_env as E
 
 import mujoco
-out = {'q0': None, 'consts': dict(cdt=E.CTRL_DT, decim=E.DECIM, move_steps=E.MOVE_STEPS, step_deg=E.STEP_DEG_MAX), 'tasks': {}, 'seq_idx': [0, 1, 49, 50, 98, 99]}
+out = {'q0': None, 'consts': dict(cdt=E.CTRL_DT, decim=E.DECIM, move_steps=E.MOVE_STEPS, step_deg=E.STEP_DEG_MAX, gait=E.GAIT_PERIOD), 'tasks': {}, 'seq_idx': [0, 1, 49, 50, 98, 99]}
 rng = np.random.default_rng(0); orig_step = mujoco.mj_step
 for task in E.TASKS:
     env = E.make_env(task, randomize=False, push=False, seed=0); o, _ = env.reset(seed=0); out['q0'] = env.q0.tolist(); rows = []
@@ -30,6 +30,6 @@ for task in E.TASKS:
         if n_total > 600: break
     ref = None
     if task in ('walk_ref', 'getup_back', 'getup_front'): ref = json.load(open(os.path.join(E.PKG, 'rl', 'ref', E.REF_DEFAULT[task])))
-    out['tasks'][task] = dict(rows=rows, ref=ref)
+    out['tasks'][task] = dict(rows=rows, ref=ref, gait=float(getattr(env, 'GAIT_PERIOD', E.GAIT_PERIOD)))
 json.dump(out, open(sys.argv[1] if len(sys.argv) > 1 else '/tmp/parity.json', 'w'))
 print('dumped', {t: len(v['rows']) for t, v in out['tasks'].items()})

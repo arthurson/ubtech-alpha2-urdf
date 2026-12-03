@@ -14,6 +14,7 @@ globalThis.__dynImport = (u) => import(u);   // node: a vm script has no dynamic
 vm.runInThisContext(fs.readFileSync(path.join(PKG, 'web', 'policy-sim.js'), 'utf8').replace("(new Function('u', 'return import(u)'))(u)", '__dynImport(u)'));
 const ort = require(path.join(PKG, 'web', 'vendor', 'ort', 'ort.wasm.min.js')); ort.env.wasm.wasmPaths = pathToFileURL(path.join(PKG, 'web', 'vendor', 'ort')) + '/'; ort.env.wasm.numThreads = 1; globalThis.ort = ort;
 const S = globalThis.MJSIM, POL = S.pol;
+S.UNI.gait = E.gait_period || 1.0;
 await S.load(); S.reset();
 POL.sess = await ort.InferenceSession.create(new Uint8Array(fs.readFileSync(onnxPath))); POL.nobs = POL.sess.inputMetadata[0].shape[1]; POL.on = true;   // 68 or 74 POL.ref = null; POL.cmd = E.cmd; S.reset();
 const m = S.m, d = S.d; let worst = 0;

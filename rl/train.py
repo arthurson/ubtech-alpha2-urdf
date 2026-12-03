@@ -52,9 +52,10 @@ if __name__ == '__main__':
         except Exception as ex:   # e.g. a checkpoint of the old 43 / 65-dim, 20 ms layout: its observation space does not match -> start from scratch
             print('WARNING: cannot resume %s (%s: %s) - starting a new training' % (a.resume, type(ex).__name__, str(ex).splitlines()[0] if str(ex) else ''), flush=True); model = None
     if model is not None:
+        model.ent_coef, model.target_kl = 0.002, 0.03   # old checkpoints were trained without entropy; keep exploring on resume
         try: curve = [c for c in json.load(open(os.path.join(a.out, 'curve.json'))) if c['t'] <= model.num_timesteps]   # keep the earlier part of the curve
         except (OSError, ValueError, KeyError, TypeError): curve = []
-    else: model = PPO('MlpPolicy', env, n_steps=256, batch_size=1024, learning_rate=3e-4, gamma=0.99, ent_coef=0.0, seed=a.seed, verbose=1,
+    else: model = PPO('MlpPolicy', env, n_steps=256, batch_size=1024, learning_rate=3e-4, gamma=0.99, ent_coef=0.002, target_kl=0.03, seed=a.seed, verbose=1,
                       policy_kwargs=dict(net_arch=dict(pi=[128, 128], vf=[128, 128]), activation_fn=torch.nn.Tanh, log_std_init=-1.0))
     cb = Budget(a.minutes, a.out, curve=curve)
     model.learn(total_timesteps=10**10, callback=cb, reset_num_timesteps=False, log_interval=10)
@@ -96,7 +97,7 @@ if __name__ == '__main__':
     print('eval episode length (max %d = never fell):' % EPMAX, L, 'mean', np.mean(L), '| final x [m]:', np.round(X, 2).tolist())
     meta = dict(task=a.task, seed=a.seed, cfg=CFG, timesteps=int(model.num_timesteps), eval_max_len=EPMAX,
                 eval_lens=[int(x) for x in L], eval_mean_len=float(np.mean(L)), eval_final_x=[round(float(x), 3) for x in X],
-                ctrl_dt=CTRL_DT, default_pose='zero', plant=dict(version=2, move_overlap=MOVE_OVERLAP, max_speed_dps=MAX_SPEED_DPS, quantize_deg=1, obs_q='commanded'), obs_dim=OBS_DIM, obs_layout=OBS_LAYOUT, act_scale=float(ev.SCALE), **extra)
+                ctrl_dt=CTRL_DT, gait_period=float(getattr(ev, 'GAIT_PERIOD', GAIT_PERIOD)), default_pose='zero', plant=dict(version=2, move_overlap=MOVE_OVERLAP, max_speed_dps=MAX_SPEED_DPS, quantize_deg=1, obs_q='commanded'), obs_dim=OBS_DIM, obs_layout=OBS_LAYOUT, act_scale=float(ev.SCALE), **extra)
     if a.task == 'walk_ref': meta['baseline_mean_len'] = float(np.mean(B))
     if getup: meta.update(success=float(np.mean(S)), baseline_success=float(np.mean(BS)))
     if getup:   # the lying side comes from the task; the reference may be either official stand-up action (rl/ref/frontstand.json | backstand.json | your own)

@@ -151,6 +151,7 @@
       }
       if (wantRef && (!ref || (!ref.loop && !ref.getup))) throw new Error(T('mj_ref_need'));
       uniPeriod(meta && meta.ctrl_dt > 0 ? meta.ctrl_dt : 0.2);
+      UNI.gait = meta && meta.gait_period > 0 ? meta.gait_period : 1.0;   // walk policies: the official 3.8 s loop; old policies / stand: 1 s
       POL.lie = meta && /^getup_(back|front)$/.test(meta.task || '') ? meta.task.slice(6) : (ref && ref.getup) || '';   // lying side = the TASK (the reference may be either official stand-up action)
       POL.sess = sess; POL.nobs = nobs; POL.ref = ref; POL.task = meta && meta.task || (ref ? (ref.getup ? 'getup' : 'walk_ref') : ''); POL.file = file.name; POL.cmd = [0, 0, 0];
       var cf = meta && meta.cfg || {}; POL.cmdMax = [cf.cmd_vx > 0 ? cf.cmd_vx : 0.03, cf.cmd_vy > 0 ? cf.cmd_vy : 0.02, cf.cmd_wz > 0 ? cf.cmd_wz : 0.3];

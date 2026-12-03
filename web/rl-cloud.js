@@ -101,7 +101,7 @@
     rc_success: ['起身成功率', 'get-up success'],
     rc_show_old: ['顯示舊格式（20 ms）policy', 'Show old-format (20 ms) policies'],
     rc_t_stand: ['站穩', 'Stand'], rc_t_walk: ['步行·速度指令', 'Walk·velocity'], rc_t_walk_ref: ['步行·模仿', 'Walk·reference'], rc_t_getup_back: ['起身·仰躺', 'Get-up·back'], rc_t_getup_front: ['起身·趴著', 'Get-up·front'],
-    rc_loop_w: ['loop', 'loop'], rc_gen_w: ['第', 'gen'], rc_fmt_new: ['新格式 100ms', 'new 100ms'], rc_fmt_old: ['舊格式 20ms', 'old 20ms'],
+    rc_loop_w: ['loop', 'loop'], rc_gen_w: ['第', 'gen'], rc_fmt_new: ['新格式 200ms', 'new 200ms'], rc_fmt_old: ['舊格式 20ms', 'old 20ms'],
     rc_score: ['評分', 'score'],
     th_score: ['評分', 'score'], th_gen: ['世代', 'gen'], th_push: ['抗推', 'push'], th_tilt: ['傾斜°', 'tilt°'], th_x: ['距離m', 'x m'], th_ok: ['採用', 'kept'],
     rc_loop: ['♻ 自動循環（訓練→評估→調整→再訓練）', '♻ Auto loop (train → evaluate → adjust → train again)'],
@@ -658,7 +658,10 @@
       // reference walk / get-up policies need the reference they were trained against; velocity-walk policies (and older 'walk' ones, which were reference walks) try it optionally
       var needRef = e.task === 'walk_ref' || e.task.indexOf('getup') === 0, rr = (needRef || e.task === 'walk') ? await fetch(base + 'ref.json' + bust) : null;
       if (rr && rr.ok) files.push(new File([await rr.text()], 'ref.json')); else if (needRef) throw new Error(tt('rc_ehttp') + ' ' + (rr ? rr.status : '?'));
-      files.push(new File([JSON.stringify({ task: e.task, cfg: e.cfg || {} })], 'meta.json'));   // task + cfg (command ranges) for the player
+      var mr = await fetch(base + 'meta.json' + bust), mo = null;   // the real meta has gait_period / ctrl_dt / cfg; fall back to the index entry
+      if (mr && mr.ok) { try { mo = await mr.json(); } catch (x) { mo = null; } }
+      if (!mo || !mo.task) mo = { task: e.task, cfg: e.cfg || {} };
+      files.push(new File([JSON.stringify(mo)], 'meta.json'));
       if (!window.MJSIM) throw new Error('MJSIM not available');
       if (!MJSIM.on) MJSIM.toggle();   // the policy runs in the physics mode
       await MJSIM.loadPolicy(files);

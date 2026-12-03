@@ -45,7 +45,7 @@ MOVE_MS = max(20, int(math.floor(CTRL_DT * 1000 * MOVE_OVERLAP + 0.5)))         
 MOVE_STEPS = int(round(MOVE_MS / (PHYS_DT * 1000)))                              # 105 physics steps of linear servo travel
 STEP_DEG_MAX = float(math.floor(MAX_SPEED_DPS * MOVE_MS / 1000.0))               # 63 deg: largest change of one servo per control step
 SCALE_STAND, SCALE_WALK, SCALE_REF = 0.3, 0.5, 0.2   # rad per unit action (stand / velocity walk / residual around a reference)
-GAIT_PERIOD = 1.0                                  # s, free-running clock given to the stand / velocity-walk policies (5 control steps); must equal web/mj-sim.js
+GAIT_PERIOD = 1.0                                  # s, free-running clock of the stand task; WalkEnv uses the official 3.8 s walk loop (see below)
 EP_STAND, EP_WALK = 50, 100                          # 10 s / 20 s episodes
 CMD_EVERY = 20                                     # new velocity command every 4 s
 PUSH_EVERY = 10                                    # a push is possible every 2 s
@@ -102,7 +102,7 @@ def ref_at(q, dt, loop, t):
 
 class Alpha2Env(gym.Env):
     """Task 'stand': keep balance under random pushes, with domain randomisation. Base class of all tasks."""
-    SCALE = SCALE_STAND; EP = EP_STAND
+    SCALE = SCALE_STAND; EP = EP_STAND; GAIT_PERIOD = GAIT_PERIOD
     Z0 = 0.2241                       # base height standing in the zero pose (feet 2 mm above base_footprint 0.2206, + 1.5 mm drop)
     def __init__(self, randomize=True, push=True, seed=None):
         self.m = mujoco.MjModel.from_xml_path(os.path.join(PKG, 'mujoco', 'alpha2.xml')); self.d = mujoco.MjData(self.m)
@@ -127,7 +127,7 @@ class Alpha2Env(gym.Env):
     # ---- hooks of the tasks ----
     def target(self, t): return self.q0                 # base target the action is a residual around
     def phase(self):   # free-running clock (stand / walk); the player only needs to know whether a reference is loaded
-        ph = 2 * np.pi * (self.t * CTRL_DT) / GAIT_PERIOD; return float(np.sin(ph)), float(np.cos(ph))
+        ph = 2 * np.pi * (self.t * CTRL_DT) / self.GAIT_PERIOD; return float(np.sin(ph)), float(np.cos(ph))
     def command(self): return np.zeros(3)
 
     def _dr(self):
@@ -259,8 +259,8 @@ class WalkEnv(Alpha2Env):
     Reward = velocity tracking (exp kernels) + single-support (gait) bonus while walking + alive - tilt / pose / smoothness / torque penalties.
     A free-running gait clock (period GAIT_PERIOD) is given as phase features.
     Set env.cmd_fixed = (vx, vy, wz) to hold one command (evaluation / play)."""
-    SCALE = SCALE_WALK; EP = EP_WALK
-    SIG_LIN, SIG_ANG = 0.015, 0.15     # the official forward walk only does ~1.4 cm/s (0.27 m in 20 s), so the kernels must be narrow: standing still must not earn the tracking reward
+    SCALE = SCALE_WALK; EP = EP_WALK; GAIT_PERIOD = 3.8   # the official forward walk loop (rl/ref/forward.json: frames 300..490 at 50 Hz = 3.8 s)
+    SIG_LIN, SIG_ANG = 0.03, 0.3       # wide enough that the official ~1.4 cm/s walk earns useful tracking reward at a 3 cm/s command; standing still earns almost none
     def command(self): return self.cmd
     def _new_cmd(self):
         self.cmd = np.array(self.cmd_fixed, float) if self.cmd_fixed is not None else _sample_command(self.rng, (CFG['cmd_vx'], CFG['cmd_vy'], CFG['cmd_wz']))
@@ -273,7 +273,10 @@ class WalkEnv(Alpha2Env):
         tilt = self._tilt(); z = d.qpos[2]; fallen = z < FALL_Z or tilt > FALL_TILT
         walking = bool(np.any(np.abs(self.cmd) > 1e-6)); dq = d.qpos[self.qadr] - self.q0; rec = self._recovering() and not walking   # zero command + just pushed: step to catch yourself
         r_lin = np.exp(-np.sum((self.cmd[:2] - vb) ** 2) / self.SIG_LIN ** 2); r_ang = np.exp(-(self.cmd[2] - wz) ** 2 / self.SIG_ANG ** 2)
-        r = (0.2 + CFG['w_track'] * (r_lin + r_ang) + (CFG['w_air'] * single if walking else CFG['w_step'] * single if rec else -0.4 * CFG['w_step'] * single)
+        speed, cnorm = float(np.linalg.norm(vb)), float(np.linalg.norm(self.cmd[:2]))
+        stand_pen = -0.2 * max(0.0, 1.0 - speed / max(cnorm, 1e-6)) if walking else 0.0   # do not collect the alive / zero-command reward by standing still
+        air = CFG['w_air'] * single * min(1.0, speed / max(0.5 * cnorm, 1e-6)) if walking else CFG['w_step'] * single if rec else -0.4 * CFG['w_step'] * single
+        r = (0.05 + CFG['w_track'] * (r_lin + r_ang) + air + stand_pen
              - CFG['w_tilt'] * tilt ** 2 - CFG['w_pose'] * (0.3 if walking else 0.2 if rec else 1.0) * np.sum(dq ** 2)
              - CFG['w_smooth'] * np.sum((a - self.prev) ** 2) - CFG['w_torque'] * np.sum(d.actuator_force[self.act] ** 2) - 0.05 * np.sum(d.qvel[3:5] ** 2))
         self.prev = a.copy(); self.vb, self.wz = vb, wz

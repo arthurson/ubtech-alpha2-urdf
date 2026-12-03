@@ -10,7 +10,7 @@ import argparse, json, os, re, shutil, sys, time
 
 NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$')
 KEEP = ('task', 'name', 'path', 'finished_at', 'minutes', 'run_id', 'run_url', 'timesteps', 'eval_mean_len', 'eval_max_len', 'baseline_mean_len', 'cfg', 'seed',
-        'score', 'push_mean', 'push_f50', 'tilt_mean', 'x_mean', 'loop', 'gen', 'success', 'baseline_success', 'ctrl_dt', 'obs_dim', 'act_scale')   # the last group comes from rl/autoloop.py
+        'score', 'push_mean', 'push_f50', 'tilt_mean', 'x_mean', 'loop', 'gen', 'success', 'baseline_success', 'ctrl_dt', 'gait_period', 'obs_dim', 'act_scale')   # the last group comes from rl/autoloop.py
 
 
 def entry_from(meta, task, name):
@@ -57,6 +57,13 @@ def publish(dest, out, task, name, run_id='', run_url='', minutes=0, now=None):
     # 2. the new result
     ndir = os.path.join(tdir, name); os.makedirs(ndir, exist_ok=True)
     meta = load_json(os.path.join(out, 'meta.json'), {})
+    ev = load_json(os.path.join(out, 'eval.json'), {})   # standalone train.py does not score its own result; publish the strict evaluation too
+    if isinstance(ev, dict):
+        p, c = ev.get('push') or {}, ev.get('clean') or {}
+        for k, v in (('score', ev.get('score')), ('push_mean', p.get('mean')), ('push_f50', p.get('f50')), ('tilt_mean', c.get('tilt_mean')), ('x_mean', c.get('x_mean'))):
+            if k not in meta and isinstance(v, (int, float)): meta[k] = v
+        for k in ('push', 'clean'):
+            if k in ev and k not in meta: meta[k] = ev[k]
     meta.update(task=task, name=name, run_id=str(run_id), run_url=run_url, minutes=minutes, path='%s/%s' % (task, name),
                 finished_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', now))
     shutil.copy(os.path.join(out, 'policy.onnx'), os.path.join(ndir, 'policy.onnx'))

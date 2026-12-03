@@ -49,6 +49,9 @@ jobs:
           REFARG=()
           [ "${REF:-default}" = default ] || REFARG=(--ref "rl/ref/${REF}.json")
           python rl/train.py --task "$TASK" --minutes "$MINUTES" --seed "$SEED" "${REFARG[@]}" --out rl/out --resume rl/out/model.zip
+      - name: Evaluate (strict: push survival / distance / tilt)
+        continue-on-error: true
+        run: python rl/evaluate.py --model rl/out/model.zip --task "$TASK" --out rl/out/eval.json
       - name: Save checkpoint for the next run
         if: always()
         uses: actions/cache/save@v4

@@ -34,9 +34,10 @@ env = E.make_env('walk', randomize=False, push=False, seed=0); env.cmd_fixed = (
 for _ in range(E.CMD_EVERY + 1): o, *_ = env.step(np.zeros(20))
 assert np.allclose(o[43:46], [0.04, -0.02, 0.3]); print('walk command ok:', len(seen), 'different commands seen')
 
-# clock: free running, period GAIT_PERIOD (stand and walk)
+# clock: free running, period GAIT_PERIOD (walk uses the official 3.8 s loop; stand uses 1 s)
 env = E.make_env('walk', randomize=False, push=False, seed=0); o, _ = env.reset(seed=0); assert np.allclose(o[46:48], [0, 1])
-n = int(round(E.GAIT_PERIOD / E.CTRL_DT))
+assert env.GAIT_PERIOD == 3.8 and E.GAIT_PERIOD == 1.0
+n = int(round(env.GAIT_PERIOD / E.CTRL_DT))
 for _ in range(n): o, *_ = env.step(np.zeros(20))
 assert np.allclose(o[46:48], [0, 1], atol=1e-6); print('gait clock ok')
 

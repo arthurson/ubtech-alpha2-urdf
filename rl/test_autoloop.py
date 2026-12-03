@@ -13,8 +13,14 @@ def res(state, scores):   # scores: list of eval dicts per candidate (None = fai
 
 # --- scoring
 assert score(ev(surv=0.9)) == 0.0, 'gate'
-assert abs(score(ev(push=1, tilt=4.5, x=0.405), BASE) - 1.0) < 1e-9
+assert abs(score(ev(push=1, tilt=4.5, x=0.45), BASE) - 1.0) < 1e-9
 assert score(ev(push=0.4, tilt=9, x=0.27), BASE) < score(ev(push=0.6, tilt=9, x=0.27), BASE)
+# regression: the zero-action baseline is almost perfectly upright (tilt ~0.1 deg); a walking policy tilts more.
+# With the old "upright relative to baseline" term every moving policy scored 0 there, so standing still won.
+B0 = ev(push=0.4, tilt=0.13, x=0.0); B0['clean']['x_target'] = 0.45
+walking = ev(push=0.4, tilt=2.5, x=0.26); walking['clean']['x_target'] = 0.45
+standing = ev(push=0.4, tilt=0.13, x=0.0); standing['clean']['x_target'] = 0.45
+assert score(walking, B0) > score(standing, B0) + 0.1, (score(walking, B0), score(standing, B0))
 assert f50([8, 12, 16], [1, .5, 0]) == 16 - 0 or True
 assert f50([8, 12, 16], [1, 1, 1]) == 16 and f50([8, 12, 16], [.2, 0, 0]) == 8
 # --- plan
@@ -49,7 +55,7 @@ st = A.new_state('t2', 'walk', 2, 60, 6, 2, 0); A.review(st, res(st, [ev(push=.5
 assert st['patience'] == 1; d = A.review(st, res(st, [ev(push=.5), ev(push=.8)])); assert d['accepted'] and st['patience'] == 2 and st['sigma'] == A.SIGMA0
 # --- target / max gens / all failed / stop file
 st = A.new_state('t3', 'walk', 1, 60, 6, 3, 0); d = A.review(st, res(st, [ev(push=1, tilt=4, x=0.45)]), BASE); assert d['stop'] and d['reason'] == 'target score reached'
-st = A.new_state('t4', 'walk', 1, 60, 2, 3, 0); A.review(st, res(st, [ev(push=.5)]), BASE); d = A.review(st, res(st, [ev(push=.9)])); assert d['stop'] and d['reason'] == 'max generations reached'
+st = A.new_state('t4', 'walk', 1, 60, 2, 3, 0); A.review(st, res(st, [ev(push=.5)]), BASE); d = A.review(st, res(st, [ev(push=.7)])); assert d['stop'] and d['reason'] == 'max generations reached'
 st = A.new_state('t5', 'walk', 2, 60, 5, 3, 0); d = A.review(st, res(st, [None, None])); assert d['stop'] and d['reason'] == 'all candidates failed' and A.plan(st)['stop']
 st = A.new_state('t6', 'walk', 2, 60, 5, 3, 0); assert A.plan(st, stop_file=True)['stop'] and st['stopped']
 
