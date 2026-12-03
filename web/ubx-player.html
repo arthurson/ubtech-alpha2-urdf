@@ -117,6 +117,13 @@
   /* 雲端訓練嘅 5 個任務卡：一行一個（#rlcBox 提高優先級，蓋過 rl-cloud.js 注入嘅 2 欄 grid） */
   #rlcBox .rlc-tasks{grid-template-columns:1fr}
   #rlcBox .rlc-task{min-width:0}
+  /* 自動循環設定：一行一個（名稱喺左、輸入框喺右） */
+  #rlcBox .rlc-loopgrid{grid-template-columns:1fr;gap:6px}
+  #rlcBox .rlc-loopgrid label{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;min-width:0;font-size:12px}
+  #rlcBox .rlc-loopgrid .rlc-i{width:120px;flex:none}
+  #rlcBox .rlc-row:has(#rlcLoopTask){flex-wrap:wrap}
+  #rlcLoopTask{white-space:nowrap}
+  #rlcLoopTask + .rlc-mu{flex:1 1 100%}
   #rtabs button.on{background:var(--accent);color:#fff}
   .btnrow{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
   .btnrow button{padding:5px 9px;font-size:12px;margin:0;border-radius:8px}

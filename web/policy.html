@@ -34,6 +34,14 @@
   /* 雲端訓練嘅 5 個任務卡：一行一個（#rlcBox 提高優先級，蓋過 rl-cloud.js 注入嘅 2 欄 grid） */
   #rlcBox .rlc-tasks { grid-template-columns: 1fr; }
   #rlcBox .rlc-task { min-width: 0; }
+  /* 自動循環設定：一行一個（名稱喺左、輸入框喺右），唔再兩欄擠到輸入框被切 */
+  #rlcBox .rlc-loopgrid { grid-template-columns: 1fr; gap: 6px; }
+  #rlcBox .rlc-loopgrid label { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-size: 12px; }
+  #rlcBox .rlc-loopgrid .rlc-i { width: 120px; flex: none; }
+  #rlcBox .rlc-row:has(#rlcLoopTask) { flex-wrap: wrap; }
+  #rlcLoopTask { white-space: nowrap; }
+  #rlcLoopTask + .rlc-mu { flex: 1 1 100%; }
+  #polFile { flex: 1 1 100% !important; }
   @media (max-width: 800px) { #app { grid-template-columns: 1fr; grid-template-rows: 55vh minmax(0, 1fr); } #side { border-left: 0; border-top: 1px solid var(--line); } }
 </style>
 </head>
