@@ -4,14 +4,14 @@
  "task": "walk",
  "k": 3,
  "minutes": 330,
- "max_gens": 10,
+ "max_gens": 11,
  "patience_max": 3,
- "patience": 0,
+ "patience": 3,
  "seed": 0,
- "gen": 6,
- "sigma": 0.1792,
+ "gen": 7,
+ "sigma": 0.35,
  "stopped": true,
- "reason": "no improvement for 3 generations",
+ "reason": "all candidates failed",
  "champion": {
   "cfg": {
    "push_force": 6.0,
@@ -679,5 +679,5 @@
   }
  ],
  "created": "2026-11-03T23:34:43Z",
- "updated": "2026-11-05T05:44:42Z"
+ "updated": "2026-12-03T06:31:17Z"
 }
