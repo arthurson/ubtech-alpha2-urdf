@@ -8,10 +8,10 @@
  "patience_max": 3,
  "patience": 3,
  "seed": 0,
- "gen": 1,
+ "gen": 2,
  "sigma": 0.35,
- "stopped": false,
- "reason": "",
+ "stopped": true,
+ "reason": "all candidates failed",
  "champion": {
   "cfg": {
    "push_force": 7.692,
@@ -257,5 +257,5 @@
   }
  ],
  "created": "2026-11-03T18:01:02Z",
- "updated": "2026-11-03T18:01:02Z"
+ "updated": "2026-12-03T02:05:39Z"
 }
