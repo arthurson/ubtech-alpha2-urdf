@@ -12,13 +12,14 @@ ONE observation layout for every task (OBS_DIM = 74, float32) - the web player b
     [48:68] base target - q_default  (zeros for stand / walk; reference - q_default for walk_ref / get-up)
     [68:71] accelerometer, the raw specific force in g (NOT normalised, base frame, sign like the gravity direction: upright and still = (0, 0, -1)); its length is
             1 g only at rest, so it carries the impacts / sway of walking that the normalised direction throws away
-    [71:74] the same reading one control step (200 ms) earlier: the change between the two is the tilt rate / jerk the policy otherwise cannot see
+    [71:74] the same reading one control step (CTRL_DT) earlier: the change between the two is the tilt rate / jerk the policy otherwise cannot see
 action (20, -1..1): ctrl = base target + SCALE * a   (base target = zero pose or the reference; clamped to the joint limits = actuator ctrl range)
     -> the exported ONNX has two outputs: 'action' (clamped a, goes back into obs[20:40]) and 'delta' (= SCALE * a in rad), so the
        player applies the same rule for every task:  ctrl = q_default + obs[48:68] + delta.
 
-Control period CTRL_DT = 0.2 s (physics 0.002 s x DECIM 100) = the real robot's 200 ms stable floor (open-alpha2 PolicyManifest.MIN_PERIOD_MS); must equal
-web/mj-sim.js + web/policy-sim.js (UNI.cdt / UNI.decim).
+Control period CTRL_DT = 0.2 s by default (physics 0.002 s x DECIM 100) = the real robot's 200 ms stable floor (open-alpha2 PolicyManifest.MIN_PERIOD_MS);
+must equal web/mj-sim.js + web/policy-sim.js (UNI.cdt / UNI.decim).  ALPHA2_CTRL_DT=0.1 / 0.05 / 0.02 trains a smoother policy (more decisions per gait
+cycle); periods below 200 ms need fast=true (experimental) on the real robot, otherwise they run out-of-distribution at 200 ms.
 
 SERVO / SENSOR MODEL (must equal open-alpha2 PolicyRunner, web/mj-sim.js and web/policy-sim.js - rl/dump_parity.py + web/tools/test-policy.mjs check it):
   * default pose q_default = the ZERO pose (all joints 0).  The robot runtime therefore uses the zero pose for every unified policy (manifest default_pose=zero), not
@@ -39,17 +40,21 @@ Tasks: stand | walk (velocity command: forward / back / left / right / turn, lik
 import os, re, json, math, numpy as np, mujoco, gymnasium as gym
 from gymnasium import spaces
 HERE = os.path.dirname(os.path.abspath(__file__)); PKG = os.path.dirname(HERE)
-CTRL_DT, DECIM, PHYS_DT = 0.2, 100, 0.002          # 200 ms control step = 100 physics steps of 2 ms (the real robot's stable floor)
+PHYS_DT = 0.002                                    # MuJoCo physics step
+try: _CTRL = float(os.environ.get('ALPHA2_CTRL_DT', '0.2'))
+except ValueError: _CTRL = 0.2
+DECIM = int(round(min(0.5, max(0.02, _CTRL)) / PHYS_DT))   # 100 at 200 ms (default), 10 at 20 ms (50 Hz), ...
+CTRL_DT = DECIM * PHYS_DT                          # snapped to whole physics steps
 MOVE_OVERLAP, MAX_SPEED_DPS = 1.05, 300.0          # servo move time = 1.05 x period (PolicyManifest.moveOverlap); speed envelope (policy_tool pack caps it at 300 deg/s)
-MOVE_MS = max(20, int(math.floor(CTRL_DT * 1000 * MOVE_OVERLAP + 0.5)))          # 210 ms (PolicyRunner: Math.round(period * moveOverlap))
-MOVE_STEPS = int(round(MOVE_MS / (PHYS_DT * 1000)))                              # 105 physics steps of linear servo travel
-STEP_DEG_MAX = float(math.floor(MAX_SPEED_DPS * MOVE_MS / 1000.0))               # 63 deg: largest change of one servo per control step
+MOVE_MS = max(20, int(math.floor(CTRL_DT * 1000 * MOVE_OVERLAP + 0.5)))          # 210 ms at 200 ms (PolicyRunner: Math.round(period * moveOverlap))
+MOVE_STEPS = int(math.floor(MOVE_MS / (PHYS_DT * 1000) + 0.5))                   # 105 physics steps at 200 ms (match JS Math.round, also for odd ms)
+STEP_DEG_MAX = float(math.floor(MAX_SPEED_DPS * MOVE_MS / 1000.0))               # 63 deg at 200 ms: largest change of one servo per control step
 SCALE_STAND, SCALE_WALK, SCALE_REF = 0.3, 0.5, 0.2   # rad per unit action (stand / velocity walk / residual around a reference)
 GAIT_PERIOD = 1.0                                  # s, free-running clock of the stand task; WalkEnv uses the official 3.8 s walk loop (see below)
-EP_STAND, EP_WALK = 50, 100                          # 10 s / 20 s episodes
-CMD_EVERY = 20                                     # new velocity command every 4 s
-PUSH_EVERY = 10                                    # a push is possible every 2 s
-RECOVER_STEPS = 8                                  # 1.6 s after a push the robot may step to catch itself
+EP_STAND, EP_WALK = int(round(10 / CTRL_DT)), int(round(20 / CTRL_DT))   # 10 s / 20 s episodes, whatever the control period
+CMD_EVERY = int(round(4 / CTRL_DT))                # new velocity command every 4 s
+PUSH_EVERY = int(round(2 / CTRL_DT))               # a push is possible every 2 s
+RECOVER_STEPS = int(round(1.6 / CTRL_DT))          # 1.6 s after a push the robot may step to catch itself
 FALL_Z, FALL_TILT = 0.15, np.radians(40)           # same fallen criterion as the README / web player
 OBS_DIM = 74
 OBS_LAYOUT = dict(q=(0, 20), prev_action=(20, 40), gravity=(40, 43), command=(43, 46), phase=(46, 48), target=(48, 68), acc=(68, 71), acc_prev=(71, 74))
@@ -318,7 +323,7 @@ class GetUpEnv(Alpha2Env):
     reference joint targets (rl/ref/backstand.json | frontstand.json from rl/make_ref.mjs); after the reference ends its last pose is held.
     phase features = (t / T (<= 1), 1 once the reference is over).  Episode = the reference + HOLD control steps (the robot has to be up and stay up).
     No termination on falling (it starts on the floor); reward = reference tracking + height/upright progress + a bonus while standing."""
-    SCALE, HOLD, SETTLE = SCALE_REF, 15, 5      # HOLD = 3 s standing after the reference, SETTLE = 1 s lying on the floor first
+    SCALE, HOLD, SETTLE = SCALE_REF, int(round(3 / CTRL_DT)), int(round(1 / CTRL_DT))   # HOLD = 3 s standing after the reference, SETTLE = 1 s lying on the floor first
     def __init__(self, mode='back', ref=None, **kw):
         super().__init__(**kw); self.mode = mode
         self.ref, self.rdt, _ = load_ref(ref or os.path.join(PKG, 'rl', 'ref', REF_DEFAULT['getup_' + mode]))

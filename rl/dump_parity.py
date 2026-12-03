@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import alpha2_env as E
 
 import mujoco
-out = {'q0': None, 'consts': dict(cdt=E.CTRL_DT, decim=E.DECIM, move_steps=E.MOVE_STEPS, step_deg=E.STEP_DEG_MAX, gait=E.GAIT_PERIOD), 'tasks': {}, 'seq_idx': [0, 1, 49, 50, 98, 99]}
+n = E.DECIM; out = {'q0': None, 'consts': dict(cdt=E.CTRL_DT, decim=E.DECIM, move_steps=E.MOVE_STEPS, step_deg=E.STEP_DEG_MAX, gait=E.GAIT_PERIOD), 'tasks': {}, 'seq_idx': [0, 1, n // 2, n // 2 + 1, n - 2, n - 1]}
 rng = np.random.default_rng(0); orig_step = mujoco.mj_step
 for task in E.TASKS:
     env = E.make_env(task, randomize=False, push=False, seed=0); o, _ = env.reset(seed=0); out['q0'] = env.q0.tolist(); rows = []

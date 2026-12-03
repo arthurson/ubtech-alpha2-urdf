@@ -15,6 +15,8 @@ vm.runInThisContext(fs.readFileSync(path.join(PKG, 'web', 'policy-sim.js'), 'utf
 const ort = require(path.join(PKG, 'web', 'vendor', 'ort', 'ort.wasm.min.js')); ort.env.wasm.wasmPaths = pathToFileURL(path.join(PKG, 'web', 'vendor', 'ort')) + '/'; ort.env.wasm.numThreads = 1; globalThis.ort = ort;
 const S = globalThis.MJSIM, POL = S.pol;
 S.UNI.gait = E.gait_period || 1.0;
+{ const cdt = E.ctrl_dt || 0.2, ms = Math.max(20, Math.round(cdt * 1000 * 1.05));   // run at the control period the Python dump was made with
+  S.UNI.cdt = cdt; S.UNI.decim = Math.round(cdt / 0.002); S.UNI.moveSteps = Math.round(ms / 2); S.UNI.stepDeg = Math.floor(300 * ms / 1000); }
 await S.load(); S.reset();
 POL.sess = await ort.InferenceSession.create(new Uint8Array(fs.readFileSync(onnxPath))); POL.nobs = POL.sess.inputMetadata[0].shape[1]; POL.on = true;   // 68 or 74 POL.ref = null; POL.cmd = E.cmd; S.reset();
 const m = S.m, d = S.d; let worst = 0;

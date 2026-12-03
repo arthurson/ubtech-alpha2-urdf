@@ -49,6 +49,8 @@
     rc_adv: ['進階（唔識可以唔郁）', 'Advanced (leave as is if unsure)'],
     rc_reset: ['還原預設', 'Reset defaults'],
     rc_seed: ['seed', 'seed'],
+    rc_ctrl_dt: ['控制週期', 'Control period'],
+    rc_ctrl_dt_t: ['0.2 秒＝5 Hz（真機穩定下限，預設）；0.1／0.05／0.02 秒會更順，但真機要用 fast=true（實驗性），否則 200 ms 跑會 out-of-distribution。', '0.2 s = 5 Hz (real-robot floor, default); 0.1 / 0.05 / 0.02 s are smoother, but the real robot needs fast=true (experimental) or the policy runs out-of-distribution at 200 ms.'],
     p_push_force: ['推力 N', 'Push force N'],
     p_push_force_t: ['隨機推機身嘅力（訓練抗推用）。0＝唔推。', 'Random push on the body during training. 0 = no pushes.'],
     p_push_steps: ['推持續（×0.02 秒）', 'Push length (x 0.02 s)'],
@@ -101,7 +103,7 @@
     rc_success: ['起身成功率', 'get-up success'],
     rc_show_old: ['顯示舊格式（20 ms）policy', 'Show old-format (20 ms) policies'],
     rc_t_stand: ['站穩', 'Stand'], rc_t_walk: ['步行·速度指令', 'Walk·velocity'], rc_t_walk_ref: ['步行·模仿', 'Walk·reference'], rc_t_getup_back: ['起身·仰躺', 'Get-up·back'], rc_t_getup_front: ['起身·趴著', 'Get-up·front'],
-    rc_loop_w: ['loop', 'loop'], rc_gen_w: ['第', 'gen'], rc_fmt_new: ['新格式 200ms', 'new 200ms'], rc_fmt_old: ['舊格式 20ms', 'old 20ms'],
+    rc_loop_w: ['loop', 'loop'], rc_gen_w: ['第', 'gen'], rc_fmt_new: ['新格式 5–50 Hz', 'new 5–50 Hz'], rc_fmt_old: ['舊格式 20ms', 'old 20ms'],
     rc_score: ['評分', 'score'],
     th_score: ['評分', 'score'], th_gen: ['世代', 'gen'], th_push: ['抗推', 'push'], th_tilt: ['傾斜°', 'tilt°'], th_x: ['距離m', 'x m'], th_ok: ['採用', 'kept'],
     rc_loop: ['♻ 自動循環（訓練→評估→調整→再訓練）', '♻ Auto loop (train → evaluate → adjust → train again)'],
@@ -188,7 +190,7 @@
   function $(id) { return document.getElementById(id); }
 
   // ---- state (persisted in localStorage when available) ----
-  var ST = { repo: '', token: '', remember: false, tab: 'train', auto: true, min0: 0, task: 'walk', name: '', minutes: 330, resume: true, seed: 0, params: {}, runId: 0, t0: 0, task0: 'walk' };
+  var ST = { repo: '', token: '', remember: false, tab: 'train', auto: true, min0: 0, task: 'walk', name: '', minutes: 330, resume: true, seed: 0, ctrl_dt: '0.2', params: {}, runId: 0, t0: 0, task0: 'walk' };
   var TASKS = ['stand', 'walk', 'walk_ref', 'getup_back', 'getup_front'];
   function taskOf(t) { return TASKS.indexOf(t) >= 0 ? t : 'walk'; }
   var LOOP = { id: '', k: 3, min: 330, gens: 10, pat: 3 }, loopTimer = 0, loopChamp = '', IDX = [], CURVES = {}, chartTok = 0, NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/, PATH_RE = /^(stand|walk|walk_ref|getup_back|getup_front)(\/[A-Za-z0-9_-]{1,32})?$/;
@@ -196,7 +198,7 @@
   function lsGet() { try { return JSON.parse(localStorage.getItem(LSK) || '{}'); } catch (e) { return {}; } }
   function lsSet() {
     try {
-      var o = { repo: ST.repo, remember: ST.remember, tab: ST.tab, auto: ST.auto, min0: ST.min0, task: ST.task, name: ST.name, loop: LOOP, minutes: ST.minutes, resume: ST.resume, seed: ST.seed, params: ST.params, runId: ST.runId, t0: ST.t0, task0: ST.task0 };
+      var o = { repo: ST.repo, remember: ST.remember, tab: ST.tab, auto: ST.auto, min0: ST.min0, task: ST.task, name: ST.name, loop: LOOP, minutes: ST.minutes, resume: ST.resume, seed: ST.seed, ctrl_dt: ST.ctrl_dt, params: ST.params, runId: ST.runId, t0: ST.t0, task0: ST.task0 };
       if (ST.remember) o.token = ST.token;
       localStorage.setItem(LSK, JSON.stringify(o));
     } catch (e) { /* storage unavailable: keep working in memory */ }
@@ -215,8 +217,10 @@
       var v = s.params && s.params[p.k]; if (v === undefined || v === null || v === '') return;
       v = clampNum(v, p.min, p.max, p.def); if (Math.abs(v - p.def) > 1e-12) cfg[p.k] = v;
     });
+    var dt = String(s.ctrl_dt || '0.2'); if (['0.2', '0.1', '0.05', '0.02'].indexOf(dt) < 0) dt = '0.2';
     return {
       task: taskOf(s.task),
+      ctrl_dt: dt,
       minutes: String(Math.round(clampNum(s.minutes, 1, 340, 60))),
       resume: s.resume ? 'true' : 'false',
       seed: String(Math.max(0, Math.round(clampNum(s.seed, 0, 1e9, 0)))),
@@ -342,11 +346,13 @@
   function readForm() {
     ST.repo = ($('rlcRepo').value || '').trim(); ST.token = ($('rlcToken').value || '').trim(); ST.remember = $('rlcRem').checked; ST.auto = $('rlcAuto').checked;
     ST.task = $('rlcTask').value; ST.name = ($('rlcName').value || '').trim(); ST.minutes = $('rlcMin').value; ST.resume = $('rlcResume').checked; ST.seed = $('rlcSeed').value;
+    if ($('rlcCtrlDt')) ST.ctrl_dt = $('rlcCtrlDt').value;
     PARAMS.forEach(function (p) { ST.params[p.k] = $('rlcP_' + p.k).value; });
   }
   function writeForm() {
     $('rlcRepo').value = ST.repo; $('rlcToken').value = ST.token; $('rlcRem').checked = !!ST.remember; $('rlcAuto').checked = ST.auto !== false;
     $('rlcTask').value = ST.task; $('rlcName').value = ST.name || ''; $('rlcMin').value = ST.minutes; $('rlcResume').checked = !!ST.resume; $('rlcSeed').value = ST.seed;
+    if ($('rlcCtrlDt')) $('rlcCtrlDt').value = ST.ctrl_dt || '0.2';
     PARAMS.forEach(function (p) { var v = ST.params[p.k]; v = (v === undefined || v === '') ? p.def : v; $('rlcP_' + p.k).value = v; $('rlcR_' + p.k).value = v; });
   }
   function build() {
@@ -387,6 +393,7 @@
       '<div class="rlc-row" style="margin-top:10px"><span class="lb" data-i18n="rc_name" data-i18n-title="rc_name_t"></span><input id="rlcName" class="rlc-i" type="text" maxlength="32" spellcheck="false" placeholder="auto"></div>' +
       '<label class="rlc-sw"><input id="rlcResume" type="checkbox" style="margin:0"><span data-i18n="rc_resume"></span></label>' +
       '<details class="rlc-adv"><summary><span data-i18n="rc_adv"></span> <span id="rlcAdvN"></span></summary>' + adv +
+      '<div class="rlc-row" style="margin-top:8px"><span class="lb" data-i18n="rc_ctrl_dt" data-i18n-title="rc_ctrl_dt_t"></span><select id="rlcCtrlDt" class="rlc-i" style="max-width:150px;flex:none"><option value="0.2">0.2 s · 5 Hz</option><option value="0.1">0.1 s · 10 Hz</option><option value="0.05">0.05 s · 20 Hz</option><option value="0.02">0.02 s · 50 Hz</option></select></div>' +
       '<div class="rlc-row" style="margin-top:8px"><span class="lb" data-i18n="rc_seed"></span><input id="rlcSeed" class="rlc-i" type="number" min="0" step="1" style="max-width:100px;flex:none"><button type="button" id="rlcReset" class="rlc-b" style="margin-left:auto" data-i18n="rc_reset"></button></div></details>' +
       '<button type="button" id="rlcStart" class="rlc-b pri big" data-i18n="rc_start"></button>' +
       '<div id="rlcRunCard" class="rlc-run" hidden><div class="top"><span id="rlcBadge" class="badge"></span><span id="rlcElapsed" class="rlc-mono" style="font-size:11px"></span><a id="rlcRun" href="#" target="_blank" rel="noopener" hidden data-i18n="rc_run"></a></div>' +
@@ -452,7 +459,7 @@
     });
     $('rlcLoopStart').onclick = loopStart; $('rlcLoopStop').onclick = loopStop; $('rlcLoopRef').onclick = function () { loopRefresh(false); };
     forIds(['rlcLoopId', 'rlcLoopK', 'rlcLoopMin', 'rlcLoopGens', 'rlcLoopPat'], function (el) { el.addEventListener('change', function () { readLoop(); lsSet(); }); });
-    forIds(['rlcRepo', 'rlcToken', 'rlcRem', 'rlcAuto', 'rlcName', 'rlcMin', 'rlcResume', 'rlcSeed'], function (el) { el.addEventListener('change', function () { readForm(); lsSet(); }); });
+    forIds(['rlcRepo', 'rlcToken', 'rlcRem', 'rlcAuto', 'rlcName', 'rlcMin', 'rlcResume', 'rlcSeed', 'rlcCtrlDt'], function (el) { el.addEventListener('change', function () { readForm(); lsSet(); }); });
     forIds(['rlcRepo', 'rlcToken'], function (el) { el.addEventListener('change', function () { branchCache = {}; verifyConn(false); }); });
   }
   function forIds(ids, f) { ids.forEach(function (id) { var el = $(id); if (el) f(el); }); }
@@ -742,7 +749,7 @@
     if (!build()) return;
     addI18n(); var s = lsGet();
     ST.repo = s.repo || guessRepo(); ST.remember = !!s.remember; ST.token = s.token || '';
-    ST.task = taskOf(s.task); ST.name = s.name || ''; ST.minutes = s.minutes || 330; ST.resume = s.resume !== false; ST.seed = s.seed || 0; ST.params = s.params || {};
+    ST.task = taskOf(s.task); ST.name = s.name || ''; ST.minutes = s.minutes || 330; ST.resume = s.resume !== false; ST.seed = s.seed || 0; ST.ctrl_dt = s.ctrl_dt || '0.2'; ST.params = s.params || {};
     ST.runId = s.runId || 0; ST.t0 = s.t0 || 0; ST.task0 = s.task0 || ST.task;
     ST.tab = s.tab || 'train'; ST.auto = s.auto !== false; ST.min0 = s.min0 || 0;
     if (typeof applyLang === 'function') applyLang();

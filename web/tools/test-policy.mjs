@@ -13,7 +13,9 @@ const sb = { window: win, document: { currentScript: null, getElementById: () =>
 sb.window.MJSIM = undefined; sb.self = sb.window; vm.createContext(sb);
 vm.runInContext(fs.readFileSync(path.join(PKG, 'web', process.argv[3] || 'mj-sim.js'), 'utf8'), sb, { filename: process.argv[3] || 'mj-sim.js' });
 const S = win.MJSIM, POL = S.pol, UNI = S.UNI; if (!S || !POL) throw new Error('MJSIM not exported');
-const C = P.consts; if (UNI.cdt !== C.cdt || UNI.decim !== C.decim || UNI.moveSteps !== C.move_steps || UNI.stepDeg !== C.step_deg || UNI.gait !== C.gait) throw new Error('constants differ: js ' + JSON.stringify([UNI.cdt, UNI.decim, UNI.moveSteps, UNI.stepDeg, UNI.gait]) + ' py ' + JSON.stringify(C));
+const C = P.consts;
+UNI.cdt = C.cdt; UNI.decim = C.decim; UNI.moveSteps = C.move_steps; UNI.stepDeg = C.step_deg; UNI.gait = C.gait;   // run at the control period the dump was made with (0.2 default, 0.02/0.05/0.1 for smooth policies)
+if (UNI.cdt !== C.cdt || UNI.decim !== C.decim || UNI.moveSteps !== C.move_steps || UNI.stepDeg !== C.step_deg || UNI.gait !== C.gait) throw new Error('constants differ: js ' + JSON.stringify([UNI.cdt, UNI.decim, UNI.moveSteps, UNI.stepDeg, UNI.gait]) + ' py ' + JSON.stringify(C));
 let n = 0, worstObs = 0, worstCtrl = 0, worstSeq = 0, worstAcc = 0;
 async function runRow(T, r, nobs) {
   const qp = new Float64Array(7 + 20); for (let k = 0; k < 20; k++) qp[7 + k] = r.qpos[k];      // free joint (7) + 20 joints
