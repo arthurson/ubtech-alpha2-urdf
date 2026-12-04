@@ -283,9 +283,14 @@ class WalkEnv(Alpha2Env):
         # Only pay the tracking reward for real motion in the commanded direction.  The Gaussian alone still gave a standing robot
         # ~half of the linear reward at a 2-3 cm/s command, which is the local optimum every walk policy fell into: it stood still.
         if walking:
-            drive = float(np.clip(np.dot(vb, self.cmd[:2]) / (cnorm * cnorm), 0.0, 1.0)) if cnorm > 1e-6 else 1.0
-            turn = float(np.clip(wz / self.cmd[2], 0.0, 1.0)) if abs(self.cmd[2]) > 1e-6 else 1.0
-            gate = 0.5 * (drive + turn) if cnorm > 1e-6 and abs(self.cmd[2]) > 1e-6 else (drive if cnorm > 1e-6 else turn)
+            # Ignore command axes below the same 15 % band that _sample_command() treats as zero, so a tiny/noisy component cannot
+            # hand out tracking reward for standing still through 1 / cmd.  Gate = progress along each active axis (0..1).
+            lin = self.cmd[:2] if cnorm > 0.15 * math.hypot(CFG['cmd_vx'], CFG['cmd_vy']) else np.zeros(2)
+            ang = self.cmd[2] if abs(self.cmd[2]) > 0.15 * CFG['cmd_wz'] else 0.0
+            parts = []
+            if lin.any(): parts.append(float(np.clip(np.dot(vb, lin) / (cnorm * cnorm), 0.0, 1.0)))
+            if ang: parts.append(float(np.clip(wz / ang, 0.0, 1.0)))
+            gate = float(np.mean(parts)) if parts else 1.0
             r_lin *= gate; r_ang *= gate
             stand_pen = -0.2 * (1.0 - gate)
         else:
