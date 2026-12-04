@@ -1,6 +1,6 @@
 name: autoloop
 # Automatic loop: train K candidates in parallel -> evaluate them (rl/evaluate.py) -> the controller (rl/autoloop.py) reviews the results,
-# keeps the best as champion, adjusts the next candidates' push / reward settings -> starts the next generation by itself ONLY when auto_next=true (default: one generation per run).
+# keeps the best as champion, adjusts the next candidates' push / reward settings -> starts the next generation by itself (auto_next=true, the default; set auto_next=false to run exactly one generation).
 # It stops when the target score is reached, after `patience` generations without improvement, after `max_generations`, or when you
 # cancel the running workflow (or add a file named STOP in loop/<task>/<loop_id>/ on the `policies` branch, or disable the workflow).
 # State: policies/loop/<task>/<loop_id>/state.json (+ champion/model.zip); the task is part of the path, so the same loop name can be used for different tasks without clashing. Every accepted champion is also published like a normal run
@@ -16,7 +16,7 @@ on:
       patience:        {description: 'Stop after this many generations in a row without improvement (only used when the loop is created)', default: '3'}
       seed:            {description: 'Random seed (only used when the loop is created)', default: '0'}
       restart:         {description: 'true = resume a STOPPED loop (patience used up / generation limit / all failed / STOP file): clears the stop, resets patience and runs max_generations MORE generations. The web panel sets this automatically', default: 'false'}
-      auto_next:       {description: 'true = when a generation finishes, start the next one by itself (a chain of runs, until the loop stops). false (default) = run ONE generation per run and wait for you to start the next', type: boolean, default: false}
+      auto_next:       {description: 'true (default) = when a generation finishes, start the next one by itself (a chain of runs, until the loop stops). false = run ONE generation per run and wait for you to start the next', type: boolean, default: true}
 permissions:
   contents: write   # push results and state to the `policies` branch
   actions: write    # start the next generation (workflow_dispatch with GITHUB_TOKEN does create a run)
@@ -179,9 +179,9 @@ jobs:
           for h in s['history'][-int(s['k']):]:
               print('| %s | %s | %s | %s | %s | %s | %s |' % (h['id'], h['score'] if h['score'] is None else round(h['score'], 3), h['push_mean'], h['tilt_mean'], h['x_mean'], h['accepted'], json.dumps(h['cfg'])))
           PY
-      - name: One generation done (auto_next is off, so nothing starts by itself)
+      - name: One generation done (auto_next was off, so nothing starts by itself)
         if: ${{ steps.sel.outputs.stop == 'false' && !inputs.auto_next }}
-        run: echo "### Generation finished. auto_next is off, so the next generation was NOT started. Run it again with the same loop_id when you want the next one (or tick auto_next to chain them)." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "### Generation finished. auto_next was off, so the next generation was NOT started. Run it again with the same loop_id when you want the next one (or leave auto_next ticked to chain them)." >> "$GITHUB_STEP_SUMMARY"
       - name: Start the next generation
         if: ${{ steps.sel.outputs.stop == 'false' && inputs.auto_next }}
         env:
