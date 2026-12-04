@@ -186,6 +186,9 @@ jobs:
         if: ${{ steps.sel.outputs.stop == 'false' && inputs.auto_next }}
         env:
           GH_TOKEN: ${{ github.token }}
+          # shell variables do NOT survive from the previous step: pass the task through env explicitly, otherwise every
+          # chained run falls back to task=walk and all loops with the same loop_id share one concurrency group
+          TASK_OUT: ${{ needs.plan.outputs.task }}
         run: |
           for i in 1 2 3; do
             gh workflow run autoloop.yml --ref "$GITHUB_REF_NAME" -f loop_id="$LOOP_ID" -f task="$TASK_OUT" -f auto_next=true && { echo "Next generation of '$LOOP_ID' started." >> "$GITHUB_STEP_SUMMARY"; exit 0; }

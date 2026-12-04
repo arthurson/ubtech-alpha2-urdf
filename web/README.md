@@ -116,8 +116,8 @@ Token 只會傳去 `api.github.com`；除非剔「記住」，否則唔會存入
 
 ### 同時訓練幾個 policy
 
-**Loop 名稱就係併發鎖**：同名嘅 autoloop run 一次只會跑一個（GitHub 顯示 *waiting for another serialized run to finish*），而且同一時間最多只保留一個排隊，之後嘅同名 run 會取代佢。
-想同時訓練多個 policy，就用**唔同嘅 loop 名稱**。Loop 名稱留空時會自動用「任務名-1」（`walk-1`、`stand-1`、`getup_back-1`、`getup_front-1`），所以四個任務各自開，預設已經唔會互相排隊；
+**Loop 名稱就係併發鎖**：**同一個任務 + 同一個 loop 名稱**嘅 autoloop run 一次只會跑一個（GitHub 顯示 *waiting for another serialized run to finish*），而且同一時間最多只保留一個排隊，之後嘅同名 run 會取代佢。唔同任務就算用同一個 loop 名稱都唔會互相排隊。
+想同一個任務同時訓練多個 policy，就用**唔同嘅 loop 名稱**。Loop 名稱留空時會自動用「任務名-1」（`walk-1`、`stand-1`、`getup_back-1`、`getup_front-1`），所以四個任務各自開，預設已經唔會互相排隊；
 要同一任務開多個實驗，就自己改名（例如 `walk-pushy`）。
 每個 loop 每世代會同時用「候選數」個 job（預設 3）；GitHub Free 同時最多 20 個 job，超出嘅 job 會顯示 *Queued*（唔係 serialized）。
 所以 4 個 loop × 3 個候選 ＝ 12 個 job 可以同時跑，但 4 × 6 ＝ 24 就會有 4 個要等。
