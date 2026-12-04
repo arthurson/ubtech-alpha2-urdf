@@ -261,7 +261,8 @@ def _sample_command(rng, vmax):
 class WalkEnv(Alpha2Env):
     """Velocity walking: track a commanded (vx, vy, wz) in the heading frame - forward, backward, sideways and turning, changing every 4 s
     (like Rhoban/mjlab_microban's velocity task, but with the Alpha 2's sensors: gravity only, no angular velocity).  No reference motion.
-    Reward = velocity tracking (exp kernels) + single-support (gait) bonus while walking + alive - tilt / pose / smoothness / torque penalties.
+    Reward = velocity tracking (exp kernels, gated by motion in the commanded direction) + single-support (gait) bonus while walking + alive
+    - tilt / pose / smoothness / torque penalties.
     A free-running gait clock (period GAIT_PERIOD) is given as phase features.
     Set env.cmd_fixed = (vx, vy, wz) to hold one command (evaluation / play)."""
     SCALE = SCALE_WALK; EP = EP_WALK; GAIT_PERIOD = 3.8   # the official forward walk loop (rl/ref/forward.json: frames 300..490 at 50 Hz = 3.8 s)
@@ -279,7 +280,16 @@ class WalkEnv(Alpha2Env):
         walking = bool(np.any(np.abs(self.cmd) > 1e-6)); dq = d.qpos[self.qadr] - self.q0; rec = self._recovering() and not walking   # zero command + just pushed: step to catch yourself
         r_lin = np.exp(-np.sum((self.cmd[:2] - vb) ** 2) / self.SIG_LIN ** 2); r_ang = np.exp(-(self.cmd[2] - wz) ** 2 / self.SIG_ANG ** 2)
         speed, cnorm = float(np.linalg.norm(vb)), float(np.linalg.norm(self.cmd[:2]))
-        stand_pen = -0.2 * max(0.0, 1.0 - speed / max(cnorm, 1e-6)) if walking else 0.0   # do not collect the alive / zero-command reward by standing still
+        # Only pay the tracking reward for real motion in the commanded direction.  The Gaussian alone still gave a standing robot
+        # ~half of the linear reward at a 2-3 cm/s command, which is the local optimum every walk policy fell into: it stood still.
+        if walking:
+            drive = float(np.clip(np.dot(vb, self.cmd[:2]) / (cnorm * cnorm), 0.0, 1.0)) if cnorm > 1e-6 else 1.0
+            turn = float(np.clip(wz / self.cmd[2], 0.0, 1.0)) if abs(self.cmd[2]) > 1e-6 else 1.0
+            gate = 0.5 * (drive + turn) if cnorm > 1e-6 and abs(self.cmd[2]) > 1e-6 else (drive if cnorm > 1e-6 else turn)
+            r_lin *= gate; r_ang *= gate
+            stand_pen = -0.2 * (1.0 - gate)
+        else:
+            stand_pen = 0.0
         air = CFG['w_air'] * single * min(1.0, speed / max(0.5 * cnorm, 1e-6)) if walking else CFG['w_step'] * single if rec else -0.4 * CFG['w_step'] * single
         r = (0.05 + CFG['w_track'] * (r_lin + r_ang) + air + stand_pen
              - CFG['w_tilt'] * tilt ** 2 - CFG['w_pose'] * (0.3 if walking else 0.2 if rec else 1.0) * np.sum(dq ** 2)
