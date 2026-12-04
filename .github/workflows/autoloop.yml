@@ -190,8 +190,9 @@ jobs:
           # chained run falls back to task=walk and all loops with the same loop_id share one concurrency group
           TASK_OUT: ${{ needs.plan.outputs.task }}
         run: |
+          [ -n "$TASK_OUT" ] || { echo "::error title=Missing task::needs.plan.outputs.task is empty; refusing to start a run that would fall back to walk."; exit 1; }
           for i in 1 2 3; do
-            gh workflow run autoloop.yml --ref "$GITHUB_REF_NAME" -f loop_id="$LOOP_ID" -f task="$TASK_OUT" -f auto_next=true && { echo "Next generation of '$LOOP_ID' started." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+            gh workflow run autoloop.yml --ref "$GITHUB_REF_NAME" -f loop_id="$LOOP_ID" -f task="$TASK_OUT" -f auto_next=true && { echo "Next generation of '$LOOP_ID' ($TASK_OUT) started." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
             sleep 10
           done
           echo "::error title=Could not start the next generation::gh workflow run failed 3 times. Check Settings > Actions > General > Workflow permissions, then resume with restart=true."
