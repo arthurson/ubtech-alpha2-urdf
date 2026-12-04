@@ -173,12 +173,12 @@
   };
   S.cmdUI = function () { S.setCmd($('mjCvx').value, $('mjCvy').value, $('mjCwz').value); };
   document.addEventListener('keydown', function (e) {
-    if (!POL.on || POL.ref || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!POL.sess || POL.ref || e.ctrlKey || e.metaKey || e.altKey) return;
     var t = e.target, tn = t && t.tagName; if (tn === 'TEXTAREA' || tn === 'SELECT' || (tn === 'INPUT' && !/^(range|checkbox|button|file)$/.test(t.type))) return;
-    var k = String(e.key).toLowerCase(), c = POL.cmd.slice(), M = POL.cmdMax, hit = true;   // +x forward, +y left, +wz counter-clockwise (REP-103)
+    var k = String(e.key).toLowerCase(), c = POL.cmd.slice(), M = POL.cmdMax, hit = true, move = true;   // +x forward, +y left, +wz counter-clockwise (REP-103)
     if (k === 'w') c[0] = M[0]; else if (k === 's') c[0] = -M[0]; else if (k === 'a') c[1] = M[1]; else if (k === 'd') c[1] = -M[1];
-    else if (k === 'q') c[2] = M[2]; else if (k === 'e') c[2] = -M[2]; else if (k === ' ' || k === 'x') c = [0, 0, 0]; else hit = false;
-    if (hit) { e.preventDefault(); S.setCmd(c[0], c[1], c[2]); }
+    else if (k === 'q') c[2] = M[2]; else if (k === 'e') c[2] = -M[2]; else if (k === ' ' || k === 'x') { c = [0, 0, 0]; move = false; } else hit = false;
+    if (hit) { e.preventDefault(); if (move && !POL.on) S.play(true); S.setCmd(c[0], c[1], c[2]); }   // a movement key starts a loaded policy
   });
 
   // ---- simulation ----

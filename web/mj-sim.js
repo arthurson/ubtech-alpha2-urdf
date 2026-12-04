@@ -85,6 +85,7 @@
     mj_push: ['推', 'Push'],
     mj_push_t: ['隨機方向推機身一下（新 policy：6 N、0.1 秒；舊 policy：3 N、20 ms）', 'Random push on the base (new policies: 6 N for 0.1 s; legacy: 3 N for 20 ms)'],
     mj_pol_ok: ['policy 已載入', 'policy loaded'],
+    mj_pol_start: ['撳「▶ 開始」或按 W/A/S/D/Q/E 開始', 'press ▶ Play or W/A/S/D/Q/E to run'],
     mj_ref_need: ['呢個 policy（模仿步行／起身）要成個 ref.json（同 policy.onnx 一齊揀）', 'This policy (reference walk / get-up) needs its ref.json (select it together with policy.onnx)'],
     mj_bad_pol: ['唔支援嘅 policy：', 'Unsupported policy: '],
     mj_pol_need: ['請先載入 .onnx', 'Load a .onnx first'],
@@ -307,7 +308,7 @@
       POL.lie = meta && /^getup_(back|front)$/.test(meta.task || '') ? meta.task.slice(6) : (ref && ref.getup) || '';   // lying side = the TASK (the reference may be either official stand-up action)
       POL.sess = sess; POL.nobs = nobs; POL.uni = uni; POL.ref = ref; POL.cdt = uni ? UNI.cdt : CDT; POL.cmd = [0, 0, 0];
       var cf = meta && meta.cfg || {}; POL.cmdMax = [cf.cmd_vx > 0 ? cf.cmd_vx : 0.03, cf.cmd_vy > 0 ? cf.cmd_vy : 0.02, cf.cmd_wz > 0 ? cf.cmd_wz : 0.3]; updateCmdUI();
-      var c = $('mjPolOn'); if (c) c.disabled = false; polBtn(); if (st) st.textContent = T('mj_pol_ok') + ': ' + file.name + ' (obs ' + nobs + (uni ? ', ' + Math.round(UNI.cdt * 1000) + ' ms' : '') + ')';
+      var c = $('mjPolOn'); if (c) c.disabled = false; polBtn(); if (st) st.textContent = T('mj_pol_ok') + ': ' + file.name + ' (obs ' + nobs + (uni ? ', ' + Math.round(UNI.cdt * 1000) + ' ms' : '') + ') · ' + T('mj_pol_start');
     } catch (e) { POL.sess = null; updateCmdUI(); log(T('mj_fail') + (e && e.message || e)); if (st) st.textContent = T('mj_fail') + (e && e.message || e); }
   };
   // ---- velocity command of the unified policies (sliders in the physics box + keyboard) ----
@@ -324,12 +325,12 @@
   };
   S.cmdUI = function () { S.setCmd($('mjCvx').value, $('mjCvy').value, $('mjCwz').value); };
   document.addEventListener('keydown', function (e) {
-    if (!POL.on || !POL.uni || POL.ref || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!POL.sess || !POL.uni || POL.ref || e.ctrlKey || e.metaKey || e.altKey) return;
     var t = e.target, tn = t && t.tagName; if (tn === 'TEXTAREA' || tn === 'SELECT' || (tn === 'INPUT' && !/^(range|checkbox|button|file)$/.test(t.type))) return;
-    var k = String(e.key).toLowerCase(), c = POL.cmd.slice(), M = POL.cmdMax, hit = true;   // +x forward, +y left, +wz counter-clockwise (REP-103)
+    var k = String(e.key).toLowerCase(), c = POL.cmd.slice(), M = POL.cmdMax, hit = true, move = true;   // +x forward, +y left, +wz counter-clockwise (REP-103)
     if (k === 'w') c[0] = M[0]; else if (k === 's') c[0] = -M[0]; else if (k === 'a') c[1] = M[1]; else if (k === 'd') c[1] = -M[1];
-    else if (k === 'q') c[2] = M[2]; else if (k === 'e') c[2] = -M[2]; else if (k === ' ' || k === 'x') c = [0, 0, 0]; else hit = false;
-    if (hit) { e.preventDefault(); S.setCmd(c[0], c[1], c[2]); }
+    else if (k === 'q') c[2] = M[2]; else if (k === 'e') c[2] = -M[2]; else if (k === ' ' || k === 'x') { c = [0, 0, 0]; move = false; } else hit = false;
+    if (hit) { e.preventDefault(); if (move && !POL.on) S.setPolicy(true); S.setCmd(c[0], c[1], c[2]); }   // a movement key starts a loaded policy
   });
   function polReset() {   // same reset as rl/alpha2_env.py without randomisation
     var mj = S.mj, m = S.m, d = S.d; mj.mj_resetData(m, d);

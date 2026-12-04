@@ -79,6 +79,12 @@ Token 只會傳去 `api.github.com`；除非剔「記住」，否則唔會存入
 
 **手動觸發**：Actions → train-rl → Run workflow，`cfg` 填 JSON，例如 `{"push_force": 5, "w_smooth": 0.05}`，`name` 填名稱。
 
+## 喺播放器試 walk policy（速度控制）
+
+「物理」→「RL policy」揀 `walk` 任務嘅 `policy.onnx`（`meta.json` 會自動讀），撳「▶ 開始」或者直接按
+**W/S** 前後、**A/D** 左右、**Q/E** 轉身就會開始行；空白或 **X** 停。右邊「速度」slider 可以微調，
+鍵盤會直接跳到訓練上限。`walk_ref`、起身同站穩 policy 唔用速度指令，所以鍵盤唔會令佢哋行。
+
 ## 自動循環（訓練 → 評估 → 調整 → 再訓練）
 
 面板「♻ 自動循環」會觸發 `.github/workflows/autoloop.yml`。每個**世代**：
