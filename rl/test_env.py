@@ -18,7 +18,7 @@ for task in E.TASKS:
     assert np.allclose(acc, accp) and abs(np.linalg.norm(acc) - 1) < 0.05 and np.allclose(acc / np.linalg.norm(acc), o[slice(*L['gravity'])], atol=1e-5), task   # at rest: 1 g, same as one step ago, gravity = its direction
     if task in ('stand', 'walk'): assert not o[slice(*L['target'])].any(), 'no reference -> target block is zero'
     else: assert np.allclose(o[slice(*L['target'])], env.target(0) - env.q0, atol=1e-6)
-    a = np.full(20, 0.5); o2, *_ = env.step(a); assert np.allclose(o2[slice(*L['prev_action'])], 0.5)
+    a = np.full(20, 0.5); o2, *_ = env.step(a); assert np.allclose(o2[slice(*L['prev_action'])], 0.5 * env.MASK)   # locked joints (head, hands) of stand / walk ignore the action
     print(task, 'obs ok')
 
 # velocity walk: the command is in the observation, held for 4 s, resampled, never zero-range; fixed command works

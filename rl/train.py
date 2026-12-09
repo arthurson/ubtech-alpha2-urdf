@@ -5,6 +5,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv, VecMonitor
 from stable_baselines3.common.callbacks import BaseCallback
 import alpha2_env as E
+from policy_nets import Alpha2Policy, POLICY_KWARGS   # fixed obs scale + tanh action mean (see policy_nets.py)
 from alpha2_env import CFG, make_env, REF_DEFAULT, TASKS, OBS_DIM, OBS_LAYOUT, CTRL_DT, GAIT_PERIOD, MOVE_OVERLAP, MAX_SPEED_DPS
 
 class Budget(BaseCallback):   # stop + checkpoint when the wall-clock budget is used up; also records the learning curve
@@ -25,14 +26,17 @@ class Budget(BaseCallback):   # stop + checkpoint when the wall-clock budget is 
             print(f'[ckpt] {self.num_timesteps} steps', flush=True)
         return time.time() < self.end
 
-def export_onnx(model, path, nobs=OBS_DIM, scale=0.3):
+def export_onnx(model, path, nobs=OBS_DIM, scale=0.3, mask=None):
     """obs (1, 74) -> action (clamped to -1..1; feed it back into obs[20:40]) and delta (= scale * action in rad).  The web player applies for every
-    task  ctrl = q_default + obs[48:68] + delta  so it needs no task-specific constants."""
+    task  ctrl = q_default + obs[48:68] + delta  so it needs no task-specific constants.
+    The fixed obs scale of policy_nets.ScaledExtractor is part of the graph (the player still feeds the RAW observation).  `mask` (the locked joints of stand / walk)
+    multiplies BOTH outputs, so the player never moves a locked joint and obs[20:40] (previous action) stays what it was in training."""
+    mask = torch.ones(20) if mask is None else torch.as_tensor(np.asarray(mask, np.float32))
     pol = model.policy.eval().cpu()
     class Actor(torch.nn.Module):
         def __init__(s): super().__init__(); s.p = pol
         def forward(s, obs):
-            f = s.p.mlp_extractor.forward_actor(s.p.extract_features(obs, s.p.pi_features_extractor)); a = torch.clamp(s.p.action_net(f), -1, 1); return a, a * scale
+            f = s.p.mlp_extractor.forward_actor(s.p.extract_features(obs, s.p.pi_features_extractor)); a = torch.clamp(s.p.action_net(f), -1, 1) * mask; return a, a * scale
     torch.onnx.export(Actor(), torch.zeros(1, nobs), path, input_names=['obs'], output_names=['action', 'delta'],
                       dynamic_axes={'obs': {0: 'batch'}, 'action': {0: 'batch'}, 'delta': {0: 'batch'}}, opset_version=17, dynamo=False)
 
@@ -43,27 +47,29 @@ if __name__ == '__main__':
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True); torch.set_num_threads(1); print('env cfg:', CFG, flush=True)
     if a.task in REF_DEFAULT and not a.ref: a.ref = os.path.join(E.PKG, 'rl', 'ref', REF_DEFAULT[a.task])
     getup = a.task.startswith('getup')
+    if a.task == 'walk_lib' and not a.ref: a.ref = os.path.join(E.PKG, 'rl', 'ref', E.REF_DEFAULT['walk_lib'])   # the library is copied to ref.json (the players select entries from it)
     mk = lambda i: (lambda: make_env(a.task, ref=a.ref, seed=a.seed * 1000 + i))
     env = VecMonitor((SubprocVecEnv if a.envs > 1 else DummyVecEnv)([mk(i) for i in range(a.envs)]))   # VecMonitor -> rollout/ep_len_mean, ep_rew_mean in the log + learning curve (SB3 does not add it to a VecEnv by itself)
     curve = []
     model = None
     if a.resume and os.path.exists(a.resume):
-        try: model = PPO.load(a.resume, env=env); print('resumed', a.resume)
+        try:
+            model = PPO.load(a.resume, env=env); print('resumed', a.resume)
+            if not isinstance(model.policy, Alpha2Policy): raise ValueError('checkpoint of the old unscaled / unbounded network (before policy_nets.py)')
         except Exception as ex:   # e.g. a checkpoint of the old 43 / 65-dim, 20 ms layout: its observation space does not match -> start from scratch
             print('WARNING: cannot resume %s (%s: %s) - starting a new training' % (a.resume, type(ex).__name__, str(ex).splitlines()[0] if str(ex) else ''), flush=True); model = None
     if model is not None:
         model.ent_coef, model.target_kl = 0.002, 0.03   # old checkpoints were trained without entropy; keep exploring on resume
         try: curve = [c for c in json.load(open(os.path.join(a.out, 'curve.json'))) if c['t'] <= model.num_timesteps]   # keep the earlier part of the curve
         except (OSError, ValueError, KeyError, TypeError): curve = []
-    else: model = PPO('MlpPolicy', env, n_steps=256, batch_size=1024, learning_rate=3e-4, gamma=0.99, ent_coef=0.002, target_kl=0.03, seed=a.seed, verbose=1,
-                      policy_kwargs=dict(net_arch=dict(pi=[128, 128], vf=[128, 128]), activation_fn=torch.nn.Tanh, log_std_init=-1.0))
+    else: model = PPO(Alpha2Policy, env, n_steps=256, batch_size=1024, learning_rate=3e-4, gamma=0.99, ent_coef=0.002, target_kl=0.03, seed=a.seed, verbose=1, policy_kwargs=POLICY_KWARGS)
     cb = Budget(a.minutes, a.out, curve=curve)
     model.learn(total_timesteps=10**10, callback=cb, reset_num_timesteps=False, log_interval=10)
-    model.save(os.path.join(a.out, 'model')); cb.save_curve(); export_onnx(model, os.path.join(a.out, 'policy.onnx'), env.observation_space.shape[0], env.get_attr('SCALE')[0])
+    model.save(os.path.join(a.out, 'model')); cb.save_curve(); export_onnx(model, os.path.join(a.out, 'policy.onnx'), env.observation_space.shape[0], env.get_attr('SCALE')[0], env.get_attr('MASK')[0])
     if a.ref: import shutil; shutil.copy(a.ref, os.path.join(a.out, 'ref.json'))   # the web player needs the same reference
     ev = make_env(a.task, ref=a.ref); L = []; X = []; S = []; EPMAX = ev.EP; extra = {}
-    if a.task == 'walk':   # velocity walk: hold each command for one episode, report survival and velocity tracking error (heading frame)
-        vx, vy, wz = CFG['cmd_vx'], CFG['cmd_vy'], CFG['cmd_wz']
+    if a.task in ('walk', 'walk_lib'):   # velocity walk: hold each command for one episode, report survival and velocity tracking error (heading frame)
+        vx, vy, wz = tuple(float(x) for x in ev.nominal) if a.task == 'walk_lib' else (CFG['cmd_vx'], CFG['cmd_vy'], CFG['cmd_wz'])   # walk_lib: the nominal speeds of the reference library
         cmds = [(vx, 0, 0), (-vx, 0, 0), (0, vy, 0), (0, -vy, 0), (0, 0, wz), (0, 0, -wz), (0, 0, 0)]; rows = []
         for ci, c in enumerate(cmds):
             ev.cmd_fixed = c; o, _ = ev.reset(seed=ci); n = 0; el, ea = [], []
@@ -97,7 +103,7 @@ if __name__ == '__main__':
     print('eval episode length (max %d = never fell):' % EPMAX, L, 'mean', np.mean(L), '| final x [m]:', np.round(X, 2).tolist())
     meta = dict(task=a.task, seed=a.seed, cfg=CFG, timesteps=int(model.num_timesteps), eval_max_len=EPMAX,
                 eval_lens=[int(x) for x in L], eval_mean_len=float(np.mean(L)), eval_final_x=[round(float(x), 3) for x in X],
-                ctrl_dt=CTRL_DT, gait_period=float(getattr(ev, 'GAIT_PERIOD', GAIT_PERIOD)), default_pose='zero', plant=dict(version=2, move_overlap=MOVE_OVERLAP, max_speed_dps=MAX_SPEED_DPS, quantize_deg=1, obs_q='commanded'), obs_dim=OBS_DIM, obs_layout=OBS_LAYOUT, act_scale=float(ev.SCALE), **extra)
+                ctrl_dt=CTRL_DT, gait_period=float(getattr(ev, 'GAIT_PERIOD', GAIT_PERIOD)), default_pose='zero', plant=dict(version=2, move_overlap=MOVE_OVERLAP, max_speed_dps=MAX_SPEED_DPS, quantize_deg=1, obs_q='commanded'), obs_dim=OBS_DIM, obs_layout=OBS_LAYOUT, net='scaled-tanh-v1', act_mask=[float(x) for x in ev.MASK], act_scale=float(ev.SCALE), **extra)
     if a.task == 'walk_ref': meta['baseline_mean_len'] = float(np.mean(B))
     if getup: meta.update(success=float(np.mean(S)), baseline_success=float(np.mean(BS)))
     if getup:   # the lying side comes from the task; the reference may be either official stand-up action (rl/ref/frontstand.json | backstand.json | your own)

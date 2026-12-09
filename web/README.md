@@ -85,6 +85,11 @@ Token 只會傳去 `api.github.com`；除非剔「記住」，否則唔會存入
 **W/S** 前後、**A/D** 左右、**Q/E** 轉身就會開始行；空白或 **X** 停。右邊「速度」slider 可以微調，
 鍵盤會直接跳到訓練上限。`walk_ref`、起身同站穩 policy 唔用速度指令，所以鍵盤唔會令佢哋行。
 
+`walk_lib`（動作庫步行）嘅 policy 一樣用 **W/S/A/D/Q/E**：指令會揀官方動作（前進、後退、左移、右移、左轉、右轉；冇指令＝零位企好），
+policy 只係喺該動作上面加一個細殘差去維持平衡。鍵盤會直接設成該動作嘅標稱速度（`ref.json` 入面嘅 `nominal`），切換時目標會用
+`blend` 步由而家姿勢漸變去新動作嘅第 0 格。揀選、blend、相位同 `rl/alpha2_env.py` 嘅 `WalkLibEnv` 完全一樣（`rl/dump_parity.py` + `web/tools/test-policy.mjs` 驗證）。
+動作庫由 `python rl/make_lib.py` 由 `actions/*.ubx` 砌出 `rl/ref/lib.json`，並且喺模擬入面量度每個動作嘅標稱速度。
+
 ## 自動循環（訓練 → 評估 → 調整 → 再訓練）
 
 面板「♻ 自動循環」會觸發 `.github/workflows/autoloop.yml`。每個**世代**：

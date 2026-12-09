@@ -3,7 +3,7 @@ Used by .github/workflows/train.yml (standard library only):
   python rl/publish.py --dest /tmp/pol --out rl/out --task walk --name my-run --run-id 123 --run-url https://... --minutes 60
 
 Layout:  <dest>/index.json                      list of every published policy (newest first), read by the web player
-         <dest>/<task>/<name>/policy.onnx, ref.json (walk_ref / get-up), meta.json, curve.json
+         <dest>/<task>/<name>/policy.onnx, ref.json (walk_lib library / get-up), meta.json, curve.json
 Same task + name overwrites; an empty name becomes <task>-YYYYMMDD-HHMM so nothing is overwritten by accident.
 A result in the old layout (<dest>/<task>/policy.onnx) is moved to <dest>/<task>/legacy/ and listed as 'legacy'."""
 import argparse, json, os, re, shutil, sys, time
@@ -34,7 +34,7 @@ def policy_name(task, name, suffix=''):
 
 
 def publish(dest, out, task, name, run_id='', run_url='', minutes=0, now=None):
-    if task not in ('stand', 'walk', 'walk_ref', 'getup_back', 'getup_front'): raise SystemExit('task must be stand, walk, walk_ref, getup_back or getup_front')
+    if task not in ('stand', 'walk', 'walk_ref', 'walk_lib', 'getup_back', 'getup_front'): raise SystemExit('task must be stand, walk, walk_ref, walk_lib, getup_back or getup_front')
     now = now or time.gmtime()
     name = (name or '').strip(); name = policy_name(task, name) if name else '%s-%s' % (task, time.strftime('%Y%m%d-%H%M', now))
     if not NAME_RE.match(name) or name == 'legacy': raise SystemExit('name must match %s (and not be "legacy")' % NAME_RE.pattern)

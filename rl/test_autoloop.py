@@ -21,6 +21,11 @@ B0 = ev(push=0.4, tilt=0.13, x=0.0); B0['clean']['x_target'] = 0.45
 walking = ev(push=0.4, tilt=2.5, x=0.26); walking['clean']['x_target'] = 0.45
 standing = ev(push=0.4, tilt=0.13, x=0.0); standing['clean']['x_target'] = 0.45
 assert score(walking, B0) > score(standing, B0) + 0.1, (score(walking, B0), score(standing, B0))
+assert score(standing, B0) == 0.0, 'walking gate: a policy that only stands (x = 0) scores 0 however well it survives pushes'
+half = ev(push=0.9, tilt=2.5, x=0.45 / 4); half['clean']['x_target'] = 0.45                  # a quarter of the commanded distance = half of the gate distance (0.5 x_target)
+assert 0 < score(half, B0) < score(walking, B0)
+lib_stand = ev(push=0.9, tilt=0.2, x=0.0); lib_stand['task'] = 'walk_lib'; lib_stand['clean']['x_target'] = 0.23
+assert score(lib_stand, B0) == 0.0, 'the walk gate applies to walk_lib as well'
 assert f50([8, 12, 16], [1, .5, 0]) == 16 - 0 or True
 assert f50([8, 12, 16], [1, 1, 1]) == 16 and f50([8, 12, 16], [.2, 0, 0]) == 8
 # --- plan

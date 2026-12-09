@@ -1,6 +1,9 @@
 """Pure-python scoring of an evaluation result (see rl/evaluate.py); shared by evaluate.py and autoloop.py."""
 
 
+WALK_GATE = 0.5   # velocity walk: the score is multiplied by clip(x_mean / (WALK_GATE * x_target), 0, 1) - at least half of the commanded distance for full credit
+
+
 def clip(v, lo, hi): return max(lo, min(hi, v))
 
 
@@ -17,6 +20,8 @@ def score(m, base=None):
     """0..1, higher is better. Gate: clean survival must be >= 95 % (else 0).
     push    (weight .5 for walk / .6 for stand): mean survival over the push forces
     upright (weight .2 walk / .4 stand): clip(1.5 - tilt_mean / 10 deg, 0, 1)   (<=5 deg -> 1.0, 10 deg -> 0.5, >=15 deg -> 0)
+    gate    (walk only, WALK_GATE): the whole score is multiplied by clip(x_mean / (0.5 x_target), 0, 1).  Before it a walk policy that just stood still scored ~0.34 (push + upright),
+            so the auto loop selected standing-still policies.
     dist    (weight .3, walk only): clip(x_mean / x_target, 0, 1)   (x_target = the distance the forward command asks for;
             walk_ref uses the zero-residual reference distance instead)
     The upright reference is deliberately absolute: the zero-action baseline stands almost perfectly still (tilt ~0.1 deg),
@@ -31,11 +36,13 @@ def score(m, base=None):
     if c['survive'] < 0.95: return 0.0
     upright = clip(1.5 - c['tilt_mean'] / 10.0, 0, 1)
     task = m.get('task')
-    if task == 'walk':
+    if task in ('walk', 'walk_lib'):   # walk_lib = command-selected reference library: same score, x_target = distance of the nominal forward command
         parts = [(0.5, p['mean']), (0.2, upright)]
         if c.get('x_target'):   # velocity walk: fraction of the distance the forward command asks for
             parts.append((0.3, clip(c['x_mean'] / c['x_target'], 0, 1)))
-        return float(sum(w * v for w, v in parts) / sum(w for w, _ in parts))
+        sc = float(sum(w * v for w, v in parts) / sum(w for w, _ in parts))
+        if c.get('x_target'): sc *= clip(c['x_mean'] / (WALK_GATE * c['x_target']), 0, 1)   # walking gate: a policy that only stands (push survival + upright = 0.7 of the sum) scores 0
+        return sc
     if task == 'walk_ref':
         bx = ((base or {}).get('clean') or {}).get('x_mean') or 0.27
         return float(0.5 * p['mean'] + 0.2 * upright + 0.3 * clip(c['x_mean'] / bx, 0, 1))

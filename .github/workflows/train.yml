@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       minutes: {description: 'Training wall-clock budget in minutes, 1-340 (a GitHub job is limited to 360 min including setup; 330 is the safe maximum)', default: '330'}
-      task:    {description: 'stand (balance), walk (velocity walk: forward / back / left / right / turn on command), walk_ref (imitate the official forward walk), getup_back (get up from lying on the back / face up = official BackStand) or getup_front (from lying on the front / face down = FrontStand)', type: choice, options: [walk, walk_ref, stand, getup_back, getup_front], default: 'walk'}
+      task:    {description: 'stand (balance), walk (velocity walk: forward / back / left / right / turn on command), walk_ref (imitate the official forward walk), walk_lib (command-selected official walk / sidestep / turn actions + residual balance policy), getup_back (get up from lying on the back / face up = official BackStand) or getup_front (from lying on the front / face down = FrontStand)', type: choice, options: [walk, walk_lib, walk_ref, stand, getup_back, getup_front], default: 'walk'}
       ctrl_dt: {description: 'Control period: 0.2 = 5 Hz (real-robot floor, default) | 0.1 = 10 Hz | 0.05 = 20 Hz | 0.02 = 50 Hz (smoothest, like the early runs; the real robot then needs fast=true)', type: choice, options: ['0.2', '0.1', '0.05', '0.02'], default: '0.2'}
       ref:     {description: 'Get-up tasks only: reference stand-up action, default (the matching one) | frontstand | backstand. The lying side always follows the task; a cross reference does not stand up on its own, the policy has to learn the difference.', default: 'default'}
       resume:  {description: 'Resume from the latest cached checkpoint (true/false)', default: 'true'}
@@ -31,7 +31,7 @@ jobs:
     steps:
       - name: Validate inputs
         run: |
-          case "$TASK" in stand|walk|walk_ref|getup_back|getup_front) ;; *) echo "task must be stand, walk, walk_ref, getup_back or getup_front"; exit 1;; esac
+          case "$TASK" in stand|walk|walk_ref|walk_lib|getup_back|getup_front) ;; *) echo "task must be stand, walk, walk_ref, walk_lib, getup_back or getup_front"; exit 1;; esac
           case "${ALPHA2_CTRL_DT:-0.2}" in 0.2|0.1|0.05|0.02) ;; *) echo "ctrl_dt must be 0.2, 0.1, 0.05 or 0.02"; exit 1;; esac
           [[ "$MINUTES" =~ ^[0-9]+$ ]] && [ "$MINUTES" -ge 1 ] && [ "$MINUTES" -le 340 ] || { echo "minutes must be 1..340"; exit 1; }
           [[ "$SEED" =~ ^[0-9]+$ ]] || { echo "seed must be a non-negative integer"; exit 1; }
@@ -46,7 +46,7 @@ jobs:
       - name: Restore latest checkpoint
         if: inputs.resume == 'true'
         uses: actions/cache/restore@v4
-        with: {path: rl/out, key: 'rl-ckpt-v2-${{ inputs.task }}-none', restore-keys: 'rl-ckpt-v2-${{ inputs.task }}-'}
+        with: {path: rl/out, key: 'rl-ckpt-v3-${{ inputs.task }}-none', restore-keys: 'rl-ckpt-v3-${{ inputs.task }}-'}
       - name: Train
         run: |
           REFARG=()
@@ -58,7 +58,7 @@ jobs:
       - name: Save checkpoint for the next run
         if: always()
         uses: actions/cache/save@v4
-        with: {path: rl/out, key: 'rl-ckpt-v2-${{ inputs.task }}-${{ github.run_id }}'}
+        with: {path: rl/out, key: 'rl-ckpt-v3-${{ inputs.task }}-${{ github.run_id }}'}
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: alpha2-policy, path: rl/out/}

@@ -294,26 +294,27 @@
       if (uni && (!sess.outputNames || sess.outputNames.indexOf('delta') < 0 || sess.outputNames.indexOf('action') < 0)) throw new Error(T('mj_bad_pol') + 'outputs ' + (sess.outputNames || []).join(','));
       for (var ji = 0; ji < jsons.length; ji++) {   // ref.json (has q) and / or meta.json (has task, cfg)
         var jo = null; try { jo = JSON.parse(await rd(jsons[ji])); } catch (e) { jo = null; }
-        if (jo && jo.q) ref = ref || jo; else if (jo && jo.task) meta = meta || jo;
+        if (jo && (jo.q || jo.lib)) ref = ref || jo; else if (jo && jo.task) meta = meta || jo;
       }
-      var wantRef = nobs === 65 || (uni && meta && /^(walk_ref|getup)/.test(meta.task || ''));
+      var wantRef = nobs === 65 || (uni && meta && /^(walk_ref|walk_lib|getup)/.test(meta.task || ''));
+      if (wantRef && !ref && meta && meta.task === 'walk_lib' && location.protocol !== 'file:') { var rl = await fetch(new URL('../rl/ref/lib.json', BASE).href); if (rl.ok) ref = await rl.json(); }   // library policy without its ref.json: the one in the repo
       if (wantRef && !ref && (nobs === 65 || meta.task === 'walk_ref')) {   // walking policy without its reference: the official forward walk
         if (location.protocol === 'file:' && LOCAL.ref) ref = JSON.parse(await rd(LOCAL.ref));
         else if (location.protocol !== 'file:') { var r = await fetch(new URL('../rl/ref/forward.json', BASE).href); if (r.ok) ref = await r.json(); }
       }
-      if (wantRef && (!ref || (!ref.loop && !ref.getup))) throw new Error(T('mj_ref_need'));
+      if (wantRef && (!ref || (!ref.loop && !ref.getup && !ref.lib))) throw new Error(T('mj_ref_need'));
       if (nobs === 43) ref = null;
       uniPeriod(meta && meta.ctrl_dt > 0 ? meta.ctrl_dt : 0.2);
       UNI.gait = meta && meta.gait_period > 0 ? meta.gait_period : 1.0;   // walk policies: the official 3.8 s loop; old policies / stand: 1 s
       POL.lie = meta && /^getup_(back|front)$/.test(meta.task || '') ? meta.task.slice(6) : (ref && ref.getup) || '';   // lying side = the TASK (the reference may be either official stand-up action)
-      POL.sess = sess; POL.nobs = nobs; POL.uni = uni; POL.ref = ref; POL.cdt = uni ? UNI.cdt : CDT; POL.cmd = [0, 0, 0];
-      var cf = meta && meta.cfg || {}; POL.cmdMax = [cf.cmd_vx > 0 ? cf.cmd_vx : 0.03, cf.cmd_vy > 0 ? cf.cmd_vy : 0.02, cf.cmd_wz > 0 ? cf.cmd_wz : 0.3]; updateCmdUI();
+      POL.sess = sess; POL.nobs = nobs; POL.uni = uni; POL.ref = ref; POL.cdt = uni ? UNI.cdt : CDT; POL.cmd = [0, 0, 0]; POL.entry = 0; POL.k0 = 0; POL.bfrom = null;
+      var cf = meta && meta.cfg || {}; POL.cmdMax = [cf.cmd_vx > 0 ? cf.cmd_vx : 0.03, cf.cmd_vy > 0 ? cf.cmd_vy : 0.02, cf.cmd_wz > 0 ? cf.cmd_wz : 0.3]; if (ref && ref.lib) POL.cmdMax = ref.nominal.slice(); updateCmdUI();   // the keys select an entry with exactly its nominal speed
       var c = $('mjPolOn'); if (c) c.disabled = false; polBtn(); if (st) st.textContent = T('mj_pol_ok') + ': ' + file.name + ' (obs ' + nobs + (uni ? ', ' + Math.round(UNI.cdt * 1000) + ' ms' : '') + ') · ' + T('mj_pol_start');
     } catch (e) { POL.sess = null; updateCmdUI(); log(T('mj_fail') + (e && e.message || e)); if (st) st.textContent = T('mj_fail') + (e && e.message || e); }
   };
   // ---- velocity command of the unified policies (sliders in the physics box + keyboard) ----
   function updateCmdUI() {
-    var row = $('mjCmdRow'); if (!row) return; row.style.display = POL.sess && POL.uni && !POL.ref ? 'flex' : 'none';
+    var row = $('mjCmdRow'); if (!row) return; row.style.display = POL.sess && POL.uni && (!POL.ref || POL.ref.lib) ? 'flex' : 'none';
     [['mjCvx', 0], ['mjCvy', 1], ['mjCwz', 2]].forEach(function (p) {
       var e = $(p[0]), v = $(p[0] + 'V'), mx = POL.cmdMax[p[1]]; if (!e) return;
       e.min = -mx; e.max = mx; e.step = mx / 20; e.value = POL.cmd[p[1]]; if (v) v.textContent = POL.cmd[p[1]].toFixed(2);
@@ -325,7 +326,7 @@
   };
   S.cmdUI = function () { S.setCmd($('mjCvx').value, $('mjCvy').value, $('mjCwz').value); };
   document.addEventListener('keydown', function (e) {
-    if (!POL.sess || !POL.uni || POL.ref || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!POL.sess || !POL.uni || (POL.ref && !POL.ref.lib) || e.ctrlKey || e.metaKey || e.altKey) return;
     var t = e.target, tn = t && t.tagName; if (tn === 'TEXTAREA' || tn === 'SELECT' || (tn === 'INPUT' && !/^(range|checkbox|button|file)$/.test(t.type))) return;
     var k = String(e.key).toLowerCase(), c = POL.cmd.slice(), M = POL.cmdMax, hit = true, move = true;   // +x forward, +y left, +wz counter-clockwise (REP-103)
     if (k === 'w') c[0] = M[0]; else if (k === 's') c[0] = -M[0]; else if (k === 'a') c[1] = M[1]; else if (k === 'd') c[1] = -M[1];
@@ -335,7 +336,7 @@
   function polReset() {   // same reset as rl/alpha2_env.py without randomisation
     var mj = S.mj, m = S.m, d = S.d; mj.mj_resetData(m, d);
     var qp = d.qpos; qp[0] = 0; qp[1] = 0; qp[2] = 0.2206 + 0.0015; qp[3] = 1; qp[4] = 0; qp[5] = 0; qp[6] = 0;
-    var q00 = POL.ref ? POL.ref.q[0] : (POL.uni ? UNI.q0 : S.q0); POL.k = 0; if (POL.uni && !POL.ref) qp[2] = UNI.z0;
+    var rr = POL.ref && !POL.ref.lib, q00 = rr ? POL.ref.q[0] : (POL.uni ? UNI.q0 : S.q0); POL.k = 0; POL.entry = 0; POL.k0 = 0; POL.bfrom = null; if (POL.uni && !rr) qp[2] = UNI.z0;   // walk_lib starts like a velocity walk: zero pose, entry 0
     for (var k = 0; k < 20; k++) { qp[S.qadr[k]] = q00[k]; d.ctrl[S.act[k]] = q00[k]; POL.prev[k] = 0; }
     if (POL.uni) plantInit(q00);
     if (POL.ref && POL.ref.getup) {   // get-up: lie on the back ('back', face up) or the front ('front', face down), settle 1 s holding the first reference pose
@@ -355,13 +356,31 @@
     for (var k = 0; k < 20; k++) r[k] = A[k] * (1 - f) + B[k] * f;
     return r;
   }
+  // ---- walk_lib: command-selected reference library; the same selection / blend / phase as rl/alpha2_env.py WalkLibEnv (checked by rl/dump_parity.py + web/tools/test-policy.mjs) ----
+  // ref.json = { nominal:[vx,vy,wz], blend, deadband, lib:[stand, fwd, back, left, right, turnl, turnr] }; the velocity command selects the entry, a new entry restarts at its frame 0 and the target blends
+  // from the pose commanded at the switch into it over `blend` control steps.
+  function libEntry(Rf, c) {   // axis with the largest cmd / nominal: 1 fwd, 2 back, 3 left, 4 right, 5 turn left, 6 turn right; below the dead band: 0 = stand (zero pose)
+    var bi = 0, bz = 0, z = [0, 0, 0], i;
+    for (i = 0; i < 3; i++) { z[i] = c[i] / Rf.nominal[i]; if (Math.abs(z[i]) > bz) { bz = Math.abs(z[i]); bi = i; } }
+    return bz < (Rf.deadband || 0.5) ? 0 : 1 + 2 * bi + (z[bi] > 0 ? 0 : 1);
+  }
+  function libSelect(Rf, kk) { var e = libEntry(Rf, POL.cmd); if (e !== POL.entry) { POL.entry = e; POL.k0 = kk; POL.bfrom = Array.prototype.map.call(POL.cur, function (x) { return x * DEG2RAD; }); } }
+  function libTarget(Rf, kk) {
+    var base = POL.entry === 0 ? UNI.q0 : refAt(Rf.lib[POL.entry], kk - POL.k0), w = Math.min(1, (kk - POL.k0) / (Rf.blend || 5)), r = new Array(20), bf = POL.bfrom || UNI.q0;
+    for (var k = 0; k < 20; k++) r[k] = bf[k] * (1 - w) + base[k] * w;
+    return r;
+  }
   async function polControlU() {   // one 0.2 s control step of a unified policy: obs(74 or 68) -> ONNX -> commanded pose = whole degrees of (target + delta) -> 100 physics steps with a linear servo move
     var mj = S.mj, m = S.m, d = S.d, b = S.bid.base_link, xm = d.xmat, o = new Float32Array(POL.nobs), Rf = POL.ref, kk = POL.k, tgt = UNI.q0, k, Q0 = UNI.q0;
     for (k = 0; k < 20; k++) { o[k] = POL.cur[k] * DEG2RAD - Q0[k]; o[20 + k] = POL.prev[k]; }   // the COMMANDED pose: the real robot has no joint read-back
     o[40] = POL.gdir[0]; o[41] = POL.gdir[1]; o[42] = POL.gdir[2];   // gravity direction = the normalised accelerometer sample of the last step
     if (o.length === UNI.nobsAcc) for (k = 0; k < 3; k++) { o[68 + k] = POL.accel[k]; o[71 + k] = POL.accelPrev[k]; }   // raw accelerometer (g) now and one step ago
+    if (Rf && Rf.lib) libSelect(Rf, kk);   // before the observation: a changed command selects its entry now (rl: right after the previous step)
     o[43] = POL.cmd[0]; o[44] = POL.cmd[1]; o[45] = POL.cmd[2];
-    if (Rf) {
+    if (Rf && Rf.lib) {   // walk_lib: target = blend(pose at the switch -> entry reference); phase = the entry's own loop phase (0, 0 for stand and during its start-up)
+      tgt = libTarget(Rf, kk); var le = POL.entry ? Rf.lib[POL.entry] : null, lx = le ? (kk - POL.k0) * UNI.cdt / (le.dt || 0.02) : -1;
+      if (le && lx >= le.loop[0]) { var lph = 2 * Math.PI * (lx - le.loop[0]) / (le.loop[1] - le.loop[0]); o[46] = Math.sin(lph); o[47] = Math.cos(lph); }
+    } else if (Rf) {
       tgt = refAt(Rf, kk);
       if (Rf.getup) { var Tn = Math.ceil((Rf.q.length - 1) * (Rf.dt || 0.02) / UNI.cdt) + 1; o[46] = Math.min(kk / Tn, 1); o[47] = kk >= Tn ? 1 : 0; }
       else { var lp = Rf.loop, x = kk * UNI.cdt / (Rf.dt || 0.02); if (x >= lp[0]) { var ph = 2 * Math.PI * (x - lp[0]) / (lp[1] - lp[0]); o[46] = Math.sin(ph); o[47] = Math.cos(ph); } }

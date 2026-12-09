@@ -66,14 +66,16 @@ HEAD_YAW, HEAD_PITCH = 18, 19  # joint indices of head_yaw / head_pitch
 # Tunable push / reward weights. Override with env var ALPHA2_CFG (JSON), e.g. ALPHA2_CFG='{"push_force": 5, "w_smooth": 0.05}'
 # (the web player's cloud-training panel / train.yml `cfg` input sets it). Values are clamped to the ranges below; unknown keys are ignored.
 # push_steps = how long one push is held in units of 0.02 s (1 = 20 ms, 5 = 0.1 s = half a control step; default 6 N x 0.1 s).
+# w_alt = bonus per control step in which the single-support foot is the OTHER one than at the last single-support step (walking commands: gives a gradient towards
+# alternating steps long before the body moves; w_air is paid for single support without the old 'x speed' factor, which paid nothing until the robot already walked).
 # w_step = push recovery by STEPPING (stand, and walk with a zero command): for RECOVER_STEPS control steps after a push the pose / speed penalties are
 # relaxed and single-support (one foot in the air = a step) is rewarded; outside that window stepping on the spot is penalised.
 # cmd_vx / cmd_vy / cmd_wz = maximum velocity command of the walk task (m/s, m/s, rad/s). obs layout, CTRL_DT, SCALE_* are NOT tunable
 # (they must match web/mj-sim.js).
 _DEF = dict(push_force=6.0, push_steps=5.0, push_prob=0.7, w_tilt=2.0, w_pose=0.1, w_smooth=0.02, w_torque=0.002, w_track=1.0, w_up=0.5, w_stand=1.0,
-            w_air=0.5, w_step=0.5, cmd_vx=0.03, cmd_vy=0.02, cmd_wz=0.3)
+            w_air=0.5, w_step=0.5, w_alt=0.3, cmd_vx=0.03, cmd_vy=0.02, cmd_wz=0.3)
 _LIM = dict(push_force=(0, 80), push_steps=(1, 25), push_prob=(0, 1), w_tilt=(0, 10), w_pose=(0, 2), w_smooth=(0, 1), w_torque=(0, 0.05), w_track=(0, 5), w_up=(0, 5), w_stand=(0, 10),
-            w_air=(0, 3), w_step=(0, 3), cmd_vx=(0, 0.3), cmd_vy=(0, 0.2), cmd_wz=(0, 2))
+            w_air=(0, 3), w_step=(0, 3), w_alt=(0, 3), cmd_vx=(0, 0.3), cmd_vy=(0, 0.2), cmd_wz=(0, 2))
 def _load_cfg():
     c = dict(_DEF)
     try: u = json.loads(os.environ.get('ALPHA2_CFG') or '{}')
@@ -94,6 +96,9 @@ def _q_default():
         if m: q[m.group(1)] = 0.0
     return q
 
+LOCKED_JOINTS = ('head_yaw_joint', 'head_pitch_joint', 'r_hand_joint', 'l_hand_joint')   # stand / walk: no effect on balance, so the policy may not move them (the unmasked policies saturated them at +-28.6 deg)
+MASK_LOCKED = np.array([0.0 if n in LOCKED_JOINTS else 1.0 for n in _q_default()])   # applied to the action in _apply() AND baked into the exported ONNX ('action' and 'delta')
+
 def load_ref(path):
     R = json.load(open(path)); return np.array(R['q']), R.get('dt', 0.02), R.get('loop')
 
@@ -107,7 +112,7 @@ def ref_at(q, dt, loop, t):
 
 class Alpha2Env(gym.Env):
     """Task 'stand': keep balance under random pushes, with domain randomisation. Base class of all tasks."""
-    SCALE = SCALE_STAND; EP = EP_STAND; GAIT_PERIOD = GAIT_PERIOD
+    SCALE = SCALE_STAND; EP = EP_STAND; GAIT_PERIOD = GAIT_PERIOD; MASK = MASK_LOCKED
     Z0 = 0.2241                       # base height standing in the zero pose (feet 2 mm above base_footprint 0.2206, + 1.5 mm drop)
     def __init__(self, randomize=True, push=True, seed=None):
         self.m = mujoco.MjModel.from_xml_path(os.path.join(PKG, 'mujoco', 'alpha2.xml')); self.d = mujoco.MjData(self.m)
@@ -127,7 +132,7 @@ class Alpha2Env(gym.Env):
         self.observation_space = spaces.Box(-np.inf, np.inf, (OBS_DIM,), np.float32); self.action_space = spaces.Box(-1, 1, (20,), np.float32)
         self.rng = np.random.default_rng(seed); self.prev = np.zeros(20); self.cmd = np.zeros(3); self.cmd_fixed = None; self.t = 0; self.lat = 0; self.since_push = 10 ** 6; self.single = 0.0
         self.cur = np.zeros(20); self.sp = np.zeros(20); self.zero_off = np.zeros(20)     # commanded pose (whole servo deg), servo set-point (rad), servo zero error (rad)
-        self.acc = np.array([0, 0, -1.0]); self.acc_prev = self.acc.copy(); self.g_obs = self.acc.copy(); self.mount = np.eye(3); self.acc_bias = np.zeros(3); self.acc_sigma = 0.0
+        self.contact = (True, True); self.last_side = None; self.acc = np.array([0, 0, -1.0]); self.acc_prev = self.acc.copy(); self.g_obs = self.acc.copy(); self.mount = np.eye(3); self.acc_bias = np.zeros(3); self.acc_sigma = 0.0
 
     # ---- hooks of the tasks ----
     def target(self, t): return self.q0                 # base target the action is a residual around
@@ -192,7 +197,7 @@ class Alpha2Env(gym.Env):
         d.qpos[:7] = [0, 0, self.Z0, 1, 0, 0, 0]; d.qpos[self.qadr] = self.q0
         if self.randomize: d.qpos[self.qadr] += self.rng.normal(0, 0.03, 20)
         self._set_pose(self.q0)
-        mujoco.mj_forward(self.m, d); self.t = 0; self.pleft = 0.0; self.prev[:] = 0; self.since_push = 10 ** 6; self.single = 0.0
+        mujoco.mj_forward(self.m, d); self.t = 0; self.pleft = 0.0; self.prev[:] = 0; self.since_push = 10 ** 6; self.single = 0.0; self.last_side = None; self.contact = (True, True)
         self._sense(reset=True)
         self.lat = 5 * int(self.rng.integers(0, 5)) if self.randomize else 0      # base command latency 0 / 10 / 20 / 30 / 40 ms (+ jitter per step, see _latency)
         return self._obs(), {}
@@ -207,23 +212,29 @@ class Alpha2Env(gym.Env):
         returns the fraction of the control step spent in single support"""
         d = self.d; self._maybe_push(); nph = min(DECIM, int(np.ceil(self.pleft / PHYS_DT - 1e-9))) if self.pleft > 0 else 0
         if nph: d.xfrc_applied[1, :2] = self.pvec
-        single = 0; n = 0; sp0 = self.sp.copy(); target = np.radians(cmd); lat = self._latency(); s = sp0
+        single = 0; n = 0; sp0 = self.sp.copy(); target = np.radians(cmd); lat = self._latency()
+        # the whole servo ramp of this control step at once (same arithmetic as the JS players, element by element): fr = 0 while the command is late, then linear over MOVE_STEPS
+        ks = np.arange(DECIM); fr = np.where(ks < lat, 0.0, np.minimum(1.0, (ks - lat + 1) / MOVE_STEPS))
+        S = sp0[None, :] + (target - sp0)[None, :] * fr[:, None]; C = np.clip(S + self.zero_off, self.lo, self.hi)[:, :]
+        step, act, m = mujoco.mj_step, self.act, self.m
         for k in range(DECIM):
             if nph and k == nph: d.xfrc_applied[1, :2] = 0
-            s = sp0 if k < lat else sp0 + (target - sp0) * min(1.0, (k - lat + 1) / MOVE_STEPS)
-            d.ctrl[self.act] = self._ctrl_of(s)
-            mujoco.mj_step(self.m, d)
-            if k % 5 == 4: n += 1; single += self._feet() == 1
+            d.ctrl[act] = C[k]
+            step(m, d)
+            if k % 5 == 4: n += 1; single += len(self._feet_set()) == 1
+        s = S[-1]
+        self.contact = tuple(b in self._feet_set() for b in self.fb)   # (right, left) foot on the ground at the end of the step
         self.pleft = max(0.0, self.pleft - nph * PHYS_DT); self.sp = s; self.cur = np.asarray(cmd, float)
         d.xfrc_applied[:] = 0; self.since_push += 1; self.single = single / max(n, 1); self._sense()
         return self.single
 
-    def _feet(self):   # number of feet touching the ground
-        f = set()
-        for c in self.d.contact[:self.d.ncon]:
-            b = self.m.geom_bodyid[c.geom2] if c.geom1 == self.gid else self.m.geom_bodyid[c.geom1] if c.geom2 == self.gid else -1
-            if b in self.fb: f.add(b)
-        return len(f)
+    def _feet_set(self):   # the foot bodies touching the ground (vectorised over the contact list)
+        d = self.d; n = d.ncon
+        if n == 0: return set()
+        g1, g2 = d.contact.geom1[:n], d.contact.geom2[:n]; other = np.where(g1 == self.gid, g2, np.where(g2 == self.gid, g1, -1)); other = other[other >= 0]
+        return set(self.m.geom_bodyid[other].tolist()) & set(self.fb)
+
+    def _feet(self): return len(self._feet_set())   # number of feet touching the ground
 
     def cmd_of(self, target_q):
         """commanded pose for a target q: whole servo degrees, clamped to the joint range, at most STEP_DEG_MAX away from the previous command (PolicyRunner.loop)"""
@@ -231,7 +242,7 @@ class Alpha2Env(gym.Env):
         return self.cur + np.clip(want - self.cur, -STEP_DEG_MAX, STEP_DEG_MAX)
 
     def _apply(self, a):
-        a = np.clip(a, -1, 1).astype(np.float64)
+        a = np.clip(a, -1, 1).astype(np.float64) * self.MASK
         return a, self.cmd_of(self.target(self.t) + self.SCALE * a)
 
     def _recovering(self): return self.since_push <= RECOVER_STEPS   # (since_push was already advanced by _sim: 1 = the step of the push)
@@ -295,7 +306,11 @@ class WalkEnv(Alpha2Env):
             stand_pen = -0.2 * (1.0 - gate)
         else:
             stand_pen = 0.0
-        air = CFG['w_air'] * single * min(1.0, speed / max(0.5 * cnorm, 1e-6)) if walking else CFG['w_step'] * single if rec else -0.4 * CFG['w_step'] * single
+        c = self.contact; side = (0 if c[0] else 1) if c[0] != c[1] else None; alt = 0.0   # which single-support foot (0 right, 1 left): a change of side = one alternating step
+        if side is not None:
+            if self.last_side is not None and side != self.last_side: alt = 1.0
+            self.last_side = side
+        air = CFG['w_air'] * single + CFG['w_alt'] * alt if walking else CFG['w_step'] * single if rec else -0.4 * CFG['w_step'] * single
         r = (0.05 + CFG['w_track'] * (r_lin + r_ang) + air + stand_pen
              - CFG['w_tilt'] * tilt ** 2 - CFG['w_pose'] * (0.3 if walking else 0.2 if rec else 1.0) * np.sum(dq ** 2)
              - CFG['w_smooth'] * np.sum((a - self.prev) ** 2) - CFG['w_torque'] * np.sum(d.actuator_force[self.act] ** 2) - 0.05 * np.sum(d.qvel[3:5] ** 2))
@@ -307,7 +322,7 @@ class WalkEnv(Alpha2Env):
 class WalkRefEnv(Alpha2Env):
     """Imitation walking (the previous 'walk'): track the official forward .ubx walk (rl/ref/*.json from rl/make_ref.mjs); the policy outputs a residual
     around the reference joint targets so it can balance. The reference = start-up, then the exact gait loop repeated.  Forward only."""
-    SCALE = SCALE_REF; EP = EP_WALK; Z0 = 0.2221   # the reference starts from the q_init stance
+    SCALE = SCALE_REF; EP = EP_WALK; Z0 = 0.2221; MASK = np.ones(20)   # the reference starts from the q_init stance
     def __init__(self, ref=os.path.join(PKG, 'rl', 'ref', 'forward.json'), **kw):
         super().__init__(**kw); self.ref, self.rdt, self.loop = load_ref(ref); assert self.loop
     def target(self, t): return ref_at(self.ref, self.rdt, self.loop, t)
@@ -328,8 +343,79 @@ class WalkRefEnv(Alpha2Env):
         return self._obs(), float(-5.0 if fallen else r), bool(fallen), self.t >= self.EP, {}
 
 
+# ---------------------------------------------------------------------------------------------------------------------------------------------------
+# walk_lib: command-selected reference library.  Entries = the official .ubx actions (rl/make_lib.py -> rl/ref/lib.json): stand (zero pose), forward, back,
+# sidestep left / right, turn left / right.  The velocity command selects the entry (dominant axis, see lib_select), the policy outputs a small residual
+# around that reference to keep the balance.  Switching to another entry blends the target from the pose commanded at the switch into the new
+# reference over LIB_BLEND control steps; the new reference starts at its own frame 0 (the q_init stance).  The web players (web/mj-sim.js, web/policy-sim.js)
+# implement exactly the same selection / blend / phase (tested by rl/dump_parity.py + web/tools/test-policy.mjs).
+LIB_NAMES = ('stand', 'fwd', 'back', 'left', 'right', 'turnl', 'turnr')
+LIB_BLEND = 5            # control steps (1 s at 200 ms)
+LIB_DEADBAND = 0.5       # an entry is selected when its axis has at least this fraction of the nominal speed, else 'stand'
+LIB_PROB = (0.2, 0.2, 0.1, 0.12, 0.12, 0.13, 0.13)   # training command mix, in LIB_NAMES order
+LIB_CMD_EVERY = int(round(8 / CTRL_DT))               # the official forward / back walk needs ~4.7 s of start-up before its gait loop, so commands are held 8 s
+
+
+def lib_select(cmd, nominal):
+    """entry index of a velocity command (vx, vy, wz): the axis with the largest cmd / nominal decides; 1 + 2 * axis + (0 if positive else 1)"""
+    z = np.asarray(cmd, float) / np.asarray(nominal, float); i = int(np.argmax(np.abs(z)))
+    return 0 if abs(z[i]) < LIB_DEADBAND else 1 + 2 * i + (0 if z[i] > 0 else 1)
+
+
+def load_lib(path):
+    R = json.load(open(path)); ents = [None] + [dict(name=e['name'], q=np.array(e['q']), dt=e.get('dt', 0.02), loop=e['loop']) for e in R['lib'][1:]]
+    assert [e['name'] if e else 'stand' for e in ents] == list(LIB_NAMES), 'lib.json entries must be ' + ', '.join(LIB_NAMES)
+    return ents, np.array(R['nominal'], float)
+
+
+class WalkLibEnv(Alpha2Env):
+    """Velocity walking with a command-selected reference library + residual policy (see the block comment above).  env.cmd_fixed = one of the nominal commands to hold it."""
+    SCALE = SCALE_REF; EP = EP_WALK; MASK = MASK_LOCKED; SIG_LIN, SIG_ANG = 0.03, 0.3
+    def __init__(self, ref=os.path.join(PKG, 'rl', 'ref', 'lib.json'), **kw):
+        super().__init__(**kw); self.lib, self.nominal = load_lib(ref); self.entry = 0; self.k0 = 0; self.bfrom = self.q0.copy(); self.sel_pre = None
+    def command(self): return self.cmd
+    def _new_cmd(self):
+        if self.cmd_fixed is not None: self.cmd = np.array(self.cmd_fixed, float); return
+        i = int(self.rng.choice(len(LIB_NAMES), p=LIB_PROB)); u = np.zeros(3)
+        if i: u[(i - 1) // 2] = (1.0 if (i - 1) % 2 == 0 else -1.0) * self.nominal[(i - 1) // 2]
+        self.cmd = u
+    def _select(self):   # a different entry: restart it at its frame 0 and blend from the pose commanded now
+        e = lib_select(self.cmd, self.nominal)
+        if e != self.entry: self.sel_pre = (self.entry, self.k0, self.bfrom.copy()); self.entry, self.k0, self.bfrom = e, self.t, np.radians(self.cur)
+    def target(self, t):
+        if self.entry == 0: base = self.q0
+        else: E = self.lib[self.entry]; base = ref_at(E['q'], E['dt'], E['loop'], t - self.k0)
+        w = min(1.0, (t - self.k0) / LIB_BLEND); return self.bfrom * (1 - w) + base * w
+    def phase(self):
+        if self.entry == 0: return 0.0, 0.0
+        E = self.lib[self.entry]; a, b = E['loop']; x = (self.t - self.k0) * CTRL_DT / E['dt']
+        if x < a: return 0.0, 0.0
+        ph = 2 * np.pi * (x - a) / (b - a); return float(np.sin(ph)), float(np.cos(ph))
+    def reset(self, seed=None, options=None):
+        super().reset(seed=seed); self.entry = 0; self.k0 = 0; self.bfrom = self.q0.copy(); self.sel_pre = None; self._new_cmd(); self._select(); return self._obs(), {}
+    def step(self, a):
+        a, ctrl = self._apply(a); qr = self.target(self.t); single = self._sim(ctrl); d = self.d; self.t += 1; self.sel_pre = None   # sel_pre = (entry, k0, bfrom) before a switch made at the end of this step (rl/dump_parity.py)
+        R = d.xmat[1].reshape(3, 3); yaw = np.arctan2(R[1, 0], R[0, 0]); c, s = np.cos(yaw), np.sin(yaw)
+        vb = np.array([c * d.qvel[0] + s * d.qvel[1], -s * d.qvel[0] + c * d.qvel[1]]); wz = float((R @ d.qvel[3:6])[2])
+        tilt = self._tilt(); z = d.qpos[2]; fallen = z < FALL_Z or tilt > FALL_TILT
+        common = CFG['w_tilt'] * tilt ** 2 + CFG['w_smooth'] * np.sum((a - self.prev) ** 2) + CFG['w_torque'] * np.sum(d.actuator_force[self.act] ** 2)
+        if self.entry != 0:   # walking: follow the reference + move as commanded + alternate the support foot
+            err = np.mean((d.qpos[self.qadr] - qr) ** 2); cs = self.contact; side = (0 if cs[0] else 1) if cs[0] != cs[1] else None; alt = 0.0
+            if side is not None:
+                if self.last_side is not None and side != self.last_side: alt = 1.0
+                self.last_side = side
+            r_vel = 0.5 * (np.exp(-np.sum((self.cmd[:2] - vb) ** 2) / self.SIG_LIN ** 2) + np.exp(-(self.cmd[2] - wz) ** 2 / self.SIG_ANG ** 2))
+            r = 0.5 + CFG['w_track'] * np.exp(-60 * err) + r_vel + CFG['w_alt'] * alt - common - 0.05 * np.sum(d.qvel[3:5] ** 2)
+        else:                 # stand: the 'stand' task reward (balance, push recovery by stepping)
+            dq = d.qpos[self.qadr] - self.q0; rec = self._recovering(); k = 0.2 if rec else 1.0
+            r = 1.0 - common - k * CFG['w_pose'] * np.sum(dq ** 2) - k * 0.5 * np.sum(d.qvel[:2] ** 2) + (CFG['w_step'] * single if rec else -0.4 * CFG['w_step'] * single)
+        self.prev = a.copy(); self.vb, self.wz = vb, wz
+        if self.t % LIB_CMD_EVERY == 0: self._new_cmd(); self._select()
+        return self._obs(), float(-5.0 if fallen else r), bool(fallen), self.t >= self.EP, {}
+
+
 GETUP_QUAT = {'back': [np.sqrt(.5), 0, -np.sqrt(.5), 0], 'front': [np.sqrt(.5), 0, np.sqrt(.5), 0]}   # lying on the back (face up) / on the front (face down); body x = front, z = up
-REF_DEFAULT = {'walk_ref': 'forward.json', 'getup_back': 'backstand.json', 'getup_front': 'frontstand.json'}
+REF_DEFAULT = {'walk_ref': 'forward.json', 'walk_lib': 'lib.json', 'getup_back': 'backstand.json', 'getup_front': 'frontstand.json'}
 
 
 class GetUpEnv(Alpha2Env):
@@ -338,6 +424,7 @@ class GetUpEnv(Alpha2Env):
     reference joint targets (rl/ref/backstand.json | frontstand.json from rl/make_ref.mjs); after the reference ends its last pose is held.
     phase features = (t / T (<= 1), 1 once the reference is over).  Episode = the reference + HOLD control steps (the robot has to be up and stay up).
     No termination on falling (it starts on the floor); reward = reference tracking + height/upright progress + a bonus while standing."""
+    MASK = np.ones(20)
     SCALE, HOLD, SETTLE = SCALE_REF, int(round(3 / CTRL_DT)), int(round(1 / CTRL_DT))   # HOLD = 3 s standing after the reference, SETTLE = 1 s lying on the floor first
     def __init__(self, mode='back', ref=None, **kw):
         super().__init__(**kw); self.mode = mode
@@ -372,11 +459,12 @@ class GetUpEnv(Alpha2Env):
         return self._obs(), float(r), False, self.t >= self.EP, {}
 
 
-TASKS = ('stand', 'walk', 'walk_ref', 'getup_back', 'getup_front')
+TASKS = ('stand', 'walk', 'walk_ref', 'walk_lib', 'getup_back', 'getup_front')
 def make_env(task, ref=None, **kw):
-    """environment of a training task: stand | walk | walk_ref | getup_back | getup_front"""
+    """environment of a training task: stand | walk | walk_ref | walk_lib | getup_back | getup_front"""
     if task == 'stand': return Alpha2Env(**kw)
     if task == 'walk': return WalkEnv(**kw)
+    if task == 'walk_lib': return WalkLibEnv(ref=ref or os.path.join(PKG, 'rl', 'ref', REF_DEFAULT['walk_lib']), **kw)
     if task == 'walk_ref': return WalkRefEnv(ref=ref or os.path.join(PKG, 'rl', 'ref', REF_DEFAULT['walk_ref']), **kw)
     if task in ('getup_back', 'getup_front'): return GetUpEnv(mode=task[6:], ref=ref, **kw)
     raise ValueError('unknown task ' + task)

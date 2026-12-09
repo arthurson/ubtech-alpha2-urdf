@@ -1,0 +1,46 @@
+"""walk_lib (command-selected reference library) tests:  python rl/test_lib.py"""
+import os, sys, json
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import alpha2_env as E
+
+ents, nom = E.load_lib(os.path.join(E.PKG, 'rl', 'ref', 'lib.json')); R = json.load(open(os.path.join(E.PKG, 'rl', 'ref', 'lib.json')))
+assert [e['name'] if e else 'stand' for e in ents] == list(E.LIB_NAMES) and len(nom) == 3 and (nom > 0).all()
+assert R['blend'] == E.LIB_BLEND and R['deadband'] == E.LIB_DEADBAND   # the web players read both from the file
+for e in ents[1:]:   # every entry starts at the stance and has a CLOSED loop window (same pose and velocity at both ends) -> the loop wraps without a jump
+    q = e['q']; a, b = e['loop']; assert np.abs(q[b] - q[a]).max() < 1e-9 and np.abs((q[b + 1] - q[b]) - (q[a + 1] - q[a])).max() < 1e-9 if b + 1 < len(q) else True, e['name']
+    assert np.abs(q[0] - ents[1]['q'][0]).max() < 1e-9, e['name'] + ' does not start at the common stance'
+print('library: 6 entries, closed loops, common start stance ok; nominal speeds', nom.round(4).tolist())
+
+# selection: dominant axis, dead band, signs
+n = nom; S = E.lib_select
+assert S((0, 0, 0), n) == 0 and S((0.4 * n[0], 0, 0), n) == 0 and S((n[0], 0, 0), n) == 1 and S((-n[0], 0, 0), n) == 2 and S((0, n[1], 0), n) == 3 and S((0, -n[1], 0), n) == 4
+assert S((0, 0, n[2]), n) == 5 and S((0, 0, -n[2]), n) == 6 and S((n[0], 0.6 * n[1], 0), n) == 1 and S((0.6 * n[0], n[1], 0), n) == 3 and S((n[0], 0, -2 * n[2]), n) == 6
+print('selection ok')
+
+env = E.make_env('walk_lib', randomize=False, push=False, seed=0); env.cmd_fixed = (0, 0, 0); o, _ = env.reset(seed=0)
+assert env.entry == 0 and np.allclose(env.target(0), env.q0) and o.shape == (74,) and np.all(o[46:48] == 0)
+for _ in range(3): env.step(np.zeros(20))
+# a command switches the entry at once: target = the commanded pose, then a linear blend into the new reference over LIB_BLEND steps, which starts at ITS frame 0
+env.cmd_fixed = (n[0], 0, 0); env._new_cmd(); cur = np.radians(env.cur).copy(); env._select(); t0 = env.t
+assert env.entry == 1 and env.k0 == t0 and np.allclose(env.target(t0), cur)
+for j in range(E.LIB_BLEND + 1):
+    w = min(1.0, j / E.LIB_BLEND); assert np.allclose(env.target(t0 + j), cur * (1 - w) + E.ref_at(ents[1]['q'], 0.02, ents[1]['loop'], j) * w)
+assert env.sel_pre[0] == 0
+print('switch + blend ok')
+# the same command again does not restart the entry
+k0 = env.k0; env.step(np.zeros(20)); env._select(); assert env.k0 == k0
+# locked joints (head, hands) follow the reference exactly: the mask removes the residual, in the env and in the exported ONNX
+a = np.ones(20); _, ctrl = env._apply(a); base = env.target(env.t); assert np.allclose(ctrl[E.MASK_LOCKED == 0], env.cmd_of(base)[E.MASK_LOCKED == 0])
+# each entry: open-loop replay survives and moves the body in the direction of its name
+for i, name in enumerate(E.LIB_NAMES[1:], 1):
+    u = np.zeros(3); u[(i - 1) // 2] = (1.0 if (i - 1) % 2 == 0 else -1.0) * nom[(i - 1) // 2]; env.cmd_fixed = tuple(u); env.reset(seed=1); x0 = env.d.qpos[:2].copy(); y0 = None
+    for t in range(int(round(12 / E.CTRL_DT))):
+        _, _, te, tr, _ = env.step(np.zeros(20)); assert not te, name + ' fell in the open-loop replay'
+    R_ = env.d.xmat[1].reshape(3, 3); yaw = np.arctan2(R_[1, 0], R_[0, 0]); d = env.d.qpos[:2] - x0; fwd = d[0] * np.cos(yaw) + d[1] * np.sin(yaw)
+    if name == 'fwd': assert fwd > 0.02, fwd
+    if name == 'back': assert fwd < -0.02, fwd
+    if name == 'left': assert d[1] > 0.02, d
+    if name == 'right': assert d[1] < -0.02, d
+print('entries survive 12 s open loop and move as named ok')
+print('ALL WALK_LIB TESTS PASSED')

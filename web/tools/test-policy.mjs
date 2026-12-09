@@ -26,6 +26,7 @@ async function runRow(T, r, nobs) {
   S.bid = { base_link: 1 }; S.act = Array.from({ length: 20 }, (_, k) => k); S.qadr = Array.from({ length: 20 }, (_, k) => 7 + k); S.q0 = P.q0;
   POL.sess = { run: async () => ({ action: { data: Float32Array.from(r.action) }, delta: { data: Float32Array.from(r.delta) } }) };
   POL.uni = true; POL.nobs = nobs; POL.cdt = UNI.cdt; POL.ref = T.ref; POL.k = r.k; POL.cmd = r.cmd; for (let k = 0; k < 20; k++) POL.prev[k] = r.prev[k]; POL.pending = null;
+  POL.entry = r.lib ? r.lib.entry_pre : 0; POL.k0 = r.lib ? r.lib.k0_pre : 0; POL.bfrom = r.lib ? r.lib.bfrom_pre : null;   // walk_lib: the selection state BEFORE this control step; the JS must switch exactly where rl/ did
   POL.cur = Float64Array.from(r.cur); POL.sp = Float64Array.from(r.sp); POL.gdir = r.gdir.slice(); POL.accel = r.accel.slice(); POL.accelPrev = r.accel_prev.slice();
   await S.polControl();
   return { o: POL.obs, seq };
@@ -39,6 +40,7 @@ for (const [task, T] of Object.entries(P.tasks)) {
     let sq = 0; if (seq.length !== C.decim) throw new Error('physics steps ' + seq.length);
     P.seq_idx.forEach((si, ix) => { for (let k = 0; k < 20; k++) sq = Math.max(sq, Math.abs(seq[si][k] - r.ctrl_seq[ix][k])); });   // ctrl written before physics steps 0, 1, 49, 50, 98, 99
     for (let k = 0; k < 20; k++) if (!Number.isInteger(POL.cur[k])) throw new Error('commanded pose not in whole degrees');
+    if (r.lib && (POL.entry !== r.lib.entry || POL.k0 !== r.lib.k0)) { console.error(`MISMATCH ${task} k=${r.k}: entry js ${POL.entry}/${POL.k0} py ${r.lib.entry}/${r.lib.k0}`); process.exit(1); }
     let ac = 0; for (let k = 0; k < 3; k++) ac = Math.max(ac, Math.abs(POL.accel[k] - r.accel_out[k]), Math.abs(POL.accelPrev[k] - r.accel_prev_out[k]), Math.abs(POL.gdir[k] - r.gdir_out[k]));   // accelerometer state after the step
     // older 68-dim policies: the same observation without the accelerometer block
     const o68 = (await runRow(T, r, UNI.nobs)).o; if (o68.length !== 68) throw new Error('obs68 length ' + o68.length); let e68 = 0; for (let i = 0; i < 68; i++) e68 = Math.max(e68, Math.abs(o68[i] - r.obs[i]));

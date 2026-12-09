@@ -15,14 +15,15 @@
     { k: 'push_steps', def: 5, min: 1, max: 25, step: 1, g: 'push' },
     { k: 'push_prob', def: 0.7, min: 0, max: 1, step: 0.05, g: 'push' },
     { k: 'w_tilt', def: 2, min: 0, max: 10, step: 0.5, g: 'rew' },
-    { k: 'w_pose', def: 0.1, min: 0, max: 2, step: 0.05, g: 'rew', t: ['stand'] },
-    { k: 'w_track', def: 1, min: 0, max: 5, step: 0.1, g: 'rew', t: ['walk', 'walk_ref', 'getup_back', 'getup_front'] },
+    { k: 'w_pose', def: 0.1, min: 0, max: 2, step: 0.05, g: 'rew', t: ['stand', 'walk_lib'] },
+    { k: 'w_track', def: 1, min: 0, max: 5, step: 0.1, g: 'rew', t: ['walk', 'walk_ref', 'walk_lib', 'getup_back', 'getup_front'] },
     { k: 'w_up', def: 0.5, min: 0, max: 5, step: 0.1, g: 'rew', t: ['getup_back', 'getup_front'] },
     { k: 'w_stand', def: 1, min: 0, max: 10, step: 0.5, g: 'rew', t: ['getup_back', 'getup_front'] },
     { k: 'w_smooth', def: 0.02, min: 0, max: 1, step: 0.01, g: 'rew' },
     { k: 'w_torque', def: 0.002, min: 0, max: 0.05, step: 0.001, g: 'rew' },
     { k: 'w_air', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: ['walk'] },
-    { k: 'w_step', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: ['stand', 'walk'] },
+    { k: 'w_alt', def: 0.3, min: 0, max: 3, step: 0.1, g: 'rew', t: ['walk', 'walk_lib'] },
+    { k: 'w_step', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: ['stand', 'walk', 'walk_lib'] },
     { k: 'cmd_vx', def: 0.03, min: 0, max: 0.3, step: 0.01, g: 'cmd', t: ['walk'] },
     { k: 'cmd_vy', def: 0.02, min: 0, max: 0.2, step: 0.01, g: 'cmd', t: ['walk'] },
     { k: 'cmd_wz', def: 0.3, min: 0, max: 2, step: 0.05, g: 'cmd', t: ['walk'] }
@@ -41,6 +42,7 @@
     rc_stand: ['站穩抗推', 'Stand / balance'],
     rc_walk: ['步行（速度指令：前後左右＋轉身）', 'Walk (velocity command: forward / back / left / right / turn)'],
     rc_walk_ref: ['步行（模仿官方前行）', 'Walk (imitate official forward walk)'],
+    rc_walk_lib: ['步行（按指令揀官方動作：前進／後退／側移／轉身＋平衡殘差）', 'Walk (command picks an official action: forward / back / side / turn + balance residual)'],
     rc_getup_back: ['起身（仰躺・頭向上，官方 BackStand）', 'Get up (on the back, face up; official BackStand)'],
     rc_getup_front: ['起身（趴著・頭向下，官方 FrontStand）', 'Get up (on the front, face down; official FrontStand)'],
     rc_minutes: ['時長（分鐘）', 'Minutes'],
@@ -102,7 +104,7 @@
     rc_default: ['預設', 'default'],
     rc_success: ['起身成功率', 'get-up success'],
     rc_show_old: ['顯示舊格式（20 ms）policy', 'Show old-format (20 ms) policies'],
-    rc_t_stand: ['站穩', 'Stand'], rc_t_walk: ['步行·速度指令', 'Walk·velocity'], rc_t_walk_ref: ['步行·模仿', 'Walk·reference'], rc_t_getup_back: ['起身·仰躺', 'Get-up·back'], rc_t_getup_front: ['起身·趴著', 'Get-up·front'],
+    rc_t_stand: ['站穩', 'Stand'], rc_t_walk: ['步行·速度指令', 'Walk·velocity'], rc_t_walk_ref: ['步行·模仿', 'Walk·reference'], rc_t_walk_lib: ['步行·動作庫', 'Walk·library'], rc_t_getup_back: ['起身·仰躺', 'Get-up·back'], rc_t_getup_front: ['起身·趴著', 'Get-up·front'],
     rc_loop_w: ['loop', 'loop'], rc_gen_w: ['第', 'gen'], rc_fmt_new: ['新格式 5–50 Hz', 'new 5–50 Hz'], rc_fmt_old: ['舊格式 20ms', 'old 20ms'],
     rc_score: ['評分', 'score'],
     th_score: ['評分', 'score'], th_gen: ['世代', 'gen'], th_push: ['抗推', 'push'], th_tilt: ['傾斜°', 'tilt°'], th_x: ['距離m', 'x m'], th_ok: ['採用', 'kept'],
@@ -157,6 +159,8 @@
     rc_th_walk: ["前後左右＋轉身指令", "Fwd / back / side / turn commands"],
     rc_ts_walk_ref: ["模仿步行", "Imitate walk"],
     rc_th_walk_ref: ["跟官方前行動作", "Follows the official forward walk"],
+    rc_ts_walk_lib: ["動作庫步行", "Library walk"],
+    rc_th_walk_lib: ["前後左右＋轉身指令揀官方動作，策略只補平衡", "Command picks the official action; the policy only adds balance"],
     rc_ts_getup_back: ["仰躺起身", "Get up (back)"],
     rc_th_getup_back: ["仰躺爬起企好（BackStand）", "From lying on the back (BackStand)"],
     rc_ts_getup_front: ["趴著起身", "Get up (front)"],
@@ -191,9 +195,9 @@
 
   // ---- state (persisted in localStorage when available) ----
   var ST = { repo: '', token: '', remember: false, tab: 'train', auto: true, min0: 0, task: 'walk', name: '', minutes: 330, resume: true, seed: 0, ctrl_dt: '0.2', params: {}, runId: 0, t0: 0, task0: 'walk' };
-  var TASKS = ['stand', 'walk', 'walk_ref', 'getup_back', 'getup_front'];
+  var TASKS = ['stand', 'walk', 'walk_ref', 'walk_lib', 'getup_back', 'getup_front'];
   function taskOf(t) { return TASKS.indexOf(t) >= 0 ? t : 'walk'; }
-  var LOOP = { id: '', k: 3, min: 330, gens: 10, pat: 3 }, loopTimer = 0, loopChamp = '', IDX = [], CURVES = {}, chartTok = 0, NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/, PATH_RE = /^(stand|walk|walk_ref|getup_back|getup_front)(\/[A-Za-z0-9_-]{1,32})?$/;
+  var LOOP = { id: '', k: 3, min: 330, gens: 10, pat: 3 }, loopTimer = 0, loopChamp = '', IDX = [], CURVES = {}, chartTok = 0, NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/, PATH_RE = /^(stand|walk|walk_ref|walk_lib|getup_back|getup_front)(\/[A-Za-z0-9_-]{1,32})?$/;
   var timer = 0, branchCache = {}, busy = false;
   function lsGet() { try { return JSON.parse(localStorage.getItem(LSK) || '{}'); } catch (e) { return {}; } }
   function lsSet() {
@@ -248,8 +252,8 @@
   }
 
   // ---- UI ----
-  var TASK_ORDER_UI = ['walk', 'stand', 'walk_ref', 'getup_back', 'getup_front'];
-  var TASK_ICON = { stand: '🧍', walk: '🚶', walk_ref: '👣', getup_back: '🛌', getup_front: '🤸' };
+  var TASK_ORDER_UI = ['walk', 'walk_lib', 'stand', 'walk_ref', 'getup_back', 'getup_front'];
+  var TASK_ICON = { stand: '🧍', walk: '🚶', walk_ref: '👣', walk_lib: '🧭', getup_back: '🛌', getup_front: '🤸' };
   var PRESETS = [[30, 'rc_pre_test'], [120, 'rc_pre_mid'], [330, 'rc_pre_full']];
   var FLT = '';   // policy list filter (task or '')
   var CSS = [
@@ -387,7 +391,7 @@
       // ---- train ----
       '<div class="rlc-pane" data-pane="train">' +
       '<div class="rlc-h" data-i18n="rc_task"></div><div class="rlc-tasks">' + tasks + '</div>' +
-      '<select id="rlcTask" hidden><option>stand</option><option>walk</option><option>walk_ref</option><option>getup_back</option><option>getup_front</option></select>' +
+      '<select id="rlcTask" hidden><option>stand</option><option>walk</option><option>walk_ref</option><option>walk_lib</option><option>getup_back</option><option>getup_front</option></select>' +
       '<div class="rlc-h"><span data-i18n="rc_minutes" data-i18n-title="rc_minutes_t"></span><span id="rlcEta" class="rlc-mu" style="font-weight:400;margin-left:auto;font-size:11px"></span></div>' +
       '<div class="rlc-seg">' + pre + '<input id="rlcMin" class="rlc-i" type="number" min="1" max="340" step="1"><span class="rlc-mu">min</span></div>' +
       '<div class="rlc-row" style="margin-top:10px"><span class="lb" data-i18n="rc_name" data-i18n-title="rc_name_t"></span><input id="rlcName" class="rlc-i" type="text" maxlength="32" spellcheck="false" placeholder="auto"></div>' +
@@ -530,7 +534,7 @@
   // The list shows what the GitHub Actions runs really published (policies/index.json): newest first, grouped by task, one short line each.
   // Old-format policies (obs 43 / 65, 20 ms, from before the unified layout) are hidden unless the checkbox is ticked.
   var SHOW_OLD = false; try { SHOW_OLD = localStorage.getItem('rlc_showold') === '1'; } catch (e) { SHOW_OLD = false; }
-  var TASK_ORDER = ['walk', 'stand', 'walk_ref', 'getup_back', 'getup_front'];
+  var TASK_ORDER = ['walk', 'walk_lib', 'stand', 'walk_ref', 'getup_back', 'getup_front'];
   function isNewFmt(e) { return e.obs_dim === 68 || e.obs_dim === 74; }   // unified layouts: 68 (no accelerometer) and 74 (+ accelerometer block), both run by web/policy-sim.js
   function visIdx() { return IDX.filter(function (e) { return SHOW_OLD || isNewFmt(e); }); }
   function label(e) {   // name · result · date time (+ [old] for old-format ones)
@@ -663,7 +667,7 @@
       var pr = await fetch(base + 'policy.onnx' + bust); if (!pr.ok) throw new Error(tt('rc_ehttp') + ' ' + pr.status);
       var files = [new File([await pr.arrayBuffer()], 'policy.onnx')];
       // reference walk / get-up policies need the reference they were trained against; velocity-walk policies (and older 'walk' ones, which were reference walks) try it optionally
-      var needRef = e.task === 'walk_ref' || e.task.indexOf('getup') === 0, rr = (needRef || e.task === 'walk') ? await fetch(base + 'ref.json' + bust) : null;
+      var needRef = e.task === 'walk_ref' || e.task === 'walk_lib' || e.task.indexOf('getup') === 0, rr = (needRef || e.task === 'walk') ? await fetch(base + 'ref.json' + bust) : null;
       if (rr && rr.ok) files.push(new File([await rr.text()], 'ref.json')); else if (needRef) throw new Error(tt('rc_ehttp') + ' ' + (rr ? rr.status : '?'));
       var mr = await fetch(base + 'meta.json' + bust), mo = null;   // the real meta has gait_period / ctrl_dt / cfg; fall back to the index entry
       if (mr && mr.ok) { try { mo = await mr.json(); } catch (x) { mo = null; } }

@@ -59,9 +59,10 @@ def _episode_getup(job):
 def _episode(job):
     if _G['task'].startswith('getup'): return _episode_getup(job)
     seed, force, direc, nsteps = job
-    walk = _G['task'] in ('walk', 'walk_ref')
+    walk = _G['task'] in ('walk', 'walk_ref', 'walk_lib')
     env = _env(seed)
     if _G['task'] == 'walk': env.cmd_fixed = (0.75 * E.CFG['cmd_vx'], 0.0, 0.0)
+    if _G['task'] == 'walk_lib': env.cmd_fixed = (float(env.nominal[0]), 0.0, 0.0)   # the nominal forward command selects the forward reference
     o, _ = env.reset(seed=seed)
     t_push, T = (_sec(6.0), _sec(14.0)) if walk else (_sec(2.0), _sec(8.0))          # push at 6 s (walk) / 2 s (stand); the run ends 8 s later
     if force <= 0: T = _sec(20.0) if walk else _sec(10.0)
@@ -102,6 +103,7 @@ def evaluate(model, task, ref, seeds=8, push_seeds=3, forces=FORCES, push_steps=
                  y_abs=float(np.mean([abs(c['y']) for c in C])), tilt_mean=float(np.mean([c['tilt_mean'] for c in C])), tilt_max=float(np.max([c['tilt_max'] for c in C])),
                  torque=float(np.mean([c['torque'] for c in C])))
     if task == 'walk': clean['x_target'] = 0.75 * E.CFG['cmd_vx'] * E.EP_WALK * E.CTRL_DT
+    if task == 'walk_lib': clean['x_target'] = 0.75 * float(E.load_lib(ref or os.path.join(E.PKG, 'rl', 'ref', E.REF_DEFAULT['walk_lib']))[1][0]) * E.EP_WALK * E.CTRL_DT
     return dict(task=task, clean=clean, push=push)
 
 
