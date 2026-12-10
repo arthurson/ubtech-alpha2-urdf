@@ -384,9 +384,9 @@ def load_lib(path):
 
 class WalkLibEnv(Alpha2Env):
     """Velocity walking with a command-selected reference library + residual policy (see the block comment above).  env.cmd_fixed = one of the nominal commands to hold it."""
-    SCALE = SCALE_REF; EP = EP_WALK; MASK = MASK_LOCKED; SMOOTH = 0.5; SIG = 0.75   # velocity reward width = SIG x the nominal speed of the axis (the body velocity of ONE control step is noisy, so not tighter)
+    SCALE = SCALE_REF; EP = EP_WALK; MASK = MASK_LOCKED; SMOOTH = 0.5; SIG = 0.75; VEL_EMA = 0.1   # velocity reward width = SIG x the nominal speed of the axis (the body velocity of ONE control step is noisy, so not tighter)
     def __init__(self, ref=os.path.join(PKG, 'rl', 'ref', 'lib.json'), **kw):
-        super().__init__(**kw); self.lib, self.nominal = load_lib(ref); self.entry = 0; self.k0 = 0; self.bfrom = self.q0.copy(); self.sel_pre = None; self.cmd_seq = None
+        super().__init__(**kw); self.lib, self.nominal = load_lib(ref); self.entry = 0; self.k0 = 0; self.bfrom = self.q0.copy(); self.sel_pre = None; self.cmd_seq = None; self.vema = np.zeros(3)
     def command(self): return self.cmd
     def _new_cmd(self):
         if self.cmd_fixed is not None: self.cmd = np.array(self.cmd_fixed, float); return
@@ -405,19 +405,23 @@ class WalkLibEnv(Alpha2Env):
         if x < a: return 0.0, 0.0
         ph = 2 * np.pi * (x - a) / (b - a); return float(np.sin(ph)), float(np.cos(ph))
     def reset(self, seed=None, options=None):
-        super().reset(seed=seed); self.entry = 0; self.k0 = 0; self.bfrom = self.q0.copy(); self.sel_pre = None; self._new_cmd(); self._select(); return self._obs(), {}
+        super().reset(seed=seed); self.entry = 0; self.k0 = 0; self.bfrom = self.q0.copy(); self.sel_pre = None; self.vema = np.zeros(3); self._new_cmd(); self._select(); return self._obs(), {}
     def step(self, a):
-        a, ctrl = self._apply(a); qr = self.target(self.t); single = self._sim(ctrl); d = self.d; self.t += 1; self.sel_pre = None   # sel_pre = (entry, k0, bfrom) before a switch made at the end of this step (rl/dump_parity.py)
+        a, ctrl = self._apply(a); qr = self.target(self.t); d = self.d; R0 = d.xmat[1].reshape(3, 3); yaw0 = np.arctan2(R0[1, 0], R0[0, 0]); p0 = d.qpos[:2].copy()
+        single = self._sim(ctrl); self.t += 1; self.sel_pre = None   # sel_pre = (entry, k0, bfrom) before a switch made at the end of this step (rl/dump_parity.py)
         R = d.xmat[1].reshape(3, 3); yaw = np.arctan2(R[1, 0], R[0, 0]); c, s = np.cos(yaw), np.sin(yaw)
         vb = np.array([c * d.qvel[0] + s * d.qvel[1], -s * d.qvel[0] + c * d.qvel[1]]); wz = float((R @ d.qvel[3:6])[2])
         tilt = self._tilt(); z = d.qpos[2]; fallen = z < FALL_Z or tilt > FALL_TILT
         common = CFG['w_tilt'] * tilt ** 2 + self.SMOOTH * CFG['w_smooth'] * np.sum((a - self.prev) ** 2) + CFG['w_torque'] * np.sum(d.actuator_force[self.act] ** 2) + CFG['w_res'] * np.sum(a ** 2)
+        # the velocity of ONE control step is mostly gait oscillation (std 1.3 - 6 x its mean), so the reward uses an exponential moving average of the displacement / dt (time constant 1 / VEL_EMA steps = 2 s: noise 11 - 74 % of the mean)
+        c0, s0 = np.cos(yaw0), np.sin(yaw0); dp = d.qpos[:2] - p0; dyaw = (yaw - yaw0 + np.pi) % (2 * np.pi) - np.pi
+        self.vema = (1 - self.VEL_EMA) * self.vema + self.VEL_EMA * np.array([(c0 * dp[0] + s0 * dp[1]) / CTRL_DT, (-s0 * dp[0] + c0 * dp[1]) / CTRL_DT, dyaw / CTRL_DT])
         if self.entry != 0:   # walking: follow the reference + move as commanded + alternate the support foot
             err = np.mean((d.qpos[self.qadr] - qr) ** 2); cs = self.contact; side = (0 if cs[0] else 1) if cs[0] != cs[1] else None; alt = 0.0
             if side is not None:
                 if self.last_side is not None and side != self.last_side: alt = 1.0
                 self.last_side = side
-            sg = self.SIG * self.nominal; r_vel = 0.5 * (np.exp(-np.sum(((self.cmd[:2] - vb) / sg[:2]) ** 2)) + np.exp(-((self.cmd[2] - wz) / sg[2]) ** 2))
+            sg = self.SIG * self.nominal; r_vel = 0.5 * (np.exp(-np.sum(((self.cmd[:2] - self.vema[:2]) / sg[:2]) ** 2)) + np.exp(-((self.cmd[2] - self.vema[2]) / sg[2]) ** 2))
             r = 0.5 + CFG['w_track'] * np.exp(-60 * err) + CFG['w_vel'] * r_vel + CFG['w_alt'] * alt - common - 0.05 * np.sum(d.qvel[3:5] ** 2)
         else:                 # stand: the 'stand' task reward (balance, push recovery by stepping)
             dq = d.qpos[self.qadr] - self.q0; rec = self._recovering(); k = 0.2 if rec else 1.0

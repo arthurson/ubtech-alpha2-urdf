@@ -67,4 +67,10 @@ EV._init(None, 'walk_lib', None); q = EV._episode_seq(3000); assert q['total'] =
 assert q['seg'][E.LIB_SEQ.index('stand')] is None and all(0.0 <= v <= 1.0 for v in q['seg'] if v is not None), q
 print('command sequence evaluation ok (baseline survived %d of %d steps)' % (q['steps'], q['total']))
 
+
+# --- the velocity reward uses a smoothed velocity: after 60 steps of the zero-residual forward reference the average is near the nominal speed (one step alone is 1.3x its mean noisy)
+env.cmd_fixed = (n[0], 0, 0); env.reset(seed=3)
+for _ in range(60): env.step(np.zeros(20))
+assert 0.6 * n[0] < env.vema[0] < 1.5 * n[0] and abs(env.vema[2]) < 0.1, env.vema
+print('smoothed velocity reward ok (vema vx %.4f, nominal %.4f)' % (env.vema[0], n[0]))
 print('ALL WALK_LIB TESTS PASSED')

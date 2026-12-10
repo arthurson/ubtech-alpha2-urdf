@@ -12,6 +12,9 @@
 (function () {
   'use strict';
   var API = 'https://api.github.com', LSK = 'rlcloud.v1';
+  // PARAMS_VER: bump when a default in PARAMS changes.  The panel used to save EVERY field, so a browser that had saved the old default (w_res 0.05) kept sending it as a "changed" value after the
+  // default became 0.02 (seen in meta.json of walk_lib-20261210-2043).  Now only values that differ from the default are saved, and saved values of an older PARAMS_VER are dropped.
+  var PARAMS_VER = 3;
   var PARAMS = [   // keys / ranges must equal _DEF / _LIM in rl/alpha2_env.py (values are clamped there as well); t = tasks it applies to (none = all), g = group in the panel
     { k: 'push_force', def: 6, min: 0, max: 80, step: 0.5, g: 'push' },
     { k: 'push_steps', def: 5, min: 1, max: 25, step: 1, g: 'push' },
@@ -218,7 +221,7 @@
   function lsGet() { try { return JSON.parse(localStorage.getItem(LSK) || '{}'); } catch (e) { return {}; } }
   function lsSet() {
     try {
-      var o = { repo: ST.repo, remember: ST.remember, tab: ST.tab, auto: ST.auto, min0: ST.min0, task: ST.task, name: ST.name, loop: LOOP, minutes: ST.minutes, resume: ST.resume, seed: ST.seed, ctrl_dt: ST.ctrl_dt, params: ST.params, runId: ST.runId, t0: ST.t0, task0: ST.task0 };
+      var o = { pv: PARAMS_VER, repo: ST.repo, remember: ST.remember, tab: ST.tab, auto: ST.auto, min0: ST.min0, task: ST.task, name: ST.name, loop: LOOP, minutes: ST.minutes, resume: ST.resume, seed: ST.seed, ctrl_dt: ST.ctrl_dt, params: ST.params, runId: ST.runId, t0: ST.t0, task0: ST.task0 };
       if (ST.remember) o.token = ST.token;
       localStorage.setItem(LSK, JSON.stringify(o));
     } catch (e) { /* storage unavailable: keep working in memory */ }
@@ -367,7 +370,10 @@
     ST.repo = ($('rlcRepo').value || '').trim(); ST.token = ($('rlcToken').value || '').trim(); ST.remember = $('rlcRem').checked; ST.auto = $('rlcAuto').checked;
     ST.task = $('rlcTask').value; ST.name = ($('rlcName').value || '').trim(); ST.minutes = $('rlcMin').value; ST.resume = $('rlcResume').checked; ST.seed = $('rlcSeed').value;
     if ($('rlcCtrlDt')) ST.ctrl_dt = $('rlcCtrlDt').value;
-    PARAMS.forEach(function (p) { ST.params[p.k] = $('rlcP_' + p.k).value; });
+    PARAMS.forEach(function (p) {   // only what differs from the default is kept
+      var v = $('rlcP_' + p.k).value, n = parseFloat(v);
+      if (v === '' || !isFinite(n) || Math.abs(n - p.def) <= 1e-12) delete ST.params[p.k]; else ST.params[p.k] = v;
+    });
   }
   function writeForm() {
     $('rlcRepo').value = ST.repo; $('rlcToken').value = ST.token; $('rlcRem').checked = !!ST.remember; $('rlcAuto').checked = ST.auto !== false;
@@ -863,7 +869,7 @@
     if (!build()) return;
     addI18n(); var s = lsGet();
     ST.repo = s.repo || guessRepo(); ST.remember = !!s.remember; ST.token = s.token || '';
-    ST.task = taskOf(s.task); ST.name = s.name || ''; ST.minutes = s.minutes || 330; ST.resume = s.resume !== false; ST.seed = s.seed || 0; ST.ctrl_dt = s.ctrl_dt || '0.2'; ST.params = s.params || {};
+    ST.task = taskOf(s.task); ST.name = s.name || ''; ST.minutes = s.minutes || 330; ST.resume = s.resume !== false; ST.seed = s.seed || 0; ST.ctrl_dt = s.ctrl_dt || '0.2'; ST.params = s.pv === PARAMS_VER ? (s.params || {}) : {};
     ST.runId = s.runId || 0; ST.t0 = s.t0 || 0; ST.task0 = s.task0 || ST.task;
     ST.tab = s.tab || 'train'; ST.auto = s.auto !== false; ST.min0 = s.min0 || 0;
     if (typeof applyLang === 'function') applyLang();
