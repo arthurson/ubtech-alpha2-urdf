@@ -1,0 +1,163 @@
+{
+ "task": "getup_back",
+ "seed": 0,
+ "cfg": {
+  "push_force": 6.0,
+  "push_steps": 5.0,
+  "push_prob": 0.7,
+  "w_tilt": 2.0,
+  "w_pose": 0.1,
+  "w_smooth": 0.02,
+  "w_torque": 0.002,
+  "w_track": 1.0,
+  "w_up": 0.5,
+  "w_stand": 1.0,
+  "w_air": 0.5,
+  "w_step": 0.5,
+  "w_alt": 0.3,
+  "cmd_vx": 0.03,
+  "cmd_vy": 0.02,
+  "cmd_wz": 0.3
+ },
+ "timesteps": 4122088,
+ "eval_max_len": 56,
+ "eval_lens": [
+  56,
+  56,
+  56,
+  56,
+  56,
+  56,
+  56,
+  56,
+  56,
+  56
+ ],
+ "eval_mean_len": 56.0,
+ "eval_final_x": [
+  0.139,
+  0.119,
+  0.143,
+  0.124,
+  0.11,
+  0.157,
+  0.084,
+  0.148,
+  0.158,
+  0.143
+ ],
+ "ctrl_dt": 0.2,
+ "gait_period": 1.0,
+ "default_pose": "zero",
+ "plant": {
+  "version": 2,
+  "move_overlap": 1.05,
+  "max_speed_dps": 300.0,
+  "quantize_deg": 1,
+  "obs_q": "commanded"
+ },
+ "obs_dim": 74,
+ "obs_layout": {
+  "q": [
+   0,
+   20
+  ],
+  "prev_action": [
+   20,
+   40
+  ],
+  "gravity": [
+   40,
+   43
+  ],
+  "command": [
+   43,
+   46
+  ],
+  "phase": [
+   46,
+   48
+  ],
+  "target": [
+   48,
+   68
+  ],
+  "acc": [
+   68,
+   71
+  ],
+  "acc_prev": [
+   71,
+   74
+  ]
+ },
+ "net": "scaled-tanh-v1",
+ "act_mask": [
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0
+ ],
+ "act_scale": 0.2,
+ "success": 1.0,
+ "baseline_success": 0.9,
+ "ref_source": "actions/BackStand.ubx",
+ "score": 0.8473817140814633,
+ "push_mean": 0.5166666666666667,
+ "push_f50": 16.0,
+ "tilt_mean": 6.856457326683058,
+ "x_mean": 0.0,
+ "push": {
+  "forces": [
+   8.0,
+   12.0,
+   16.0,
+   20.0,
+   26.0
+  ],
+  "steps": 5,
+  "survive": [
+   0.8333333333333334,
+   0.5,
+   0.5,
+   0.4166666666666667,
+   0.3333333333333333
+  ],
+  "mean": 0.5166666666666667,
+  "f50": 16.0
+ },
+ "clean": {
+  "n": 8,
+  "survive": 1.0,
+  "x_mean": 0.0,
+  "x_std": 0.0,
+  "y_abs": 0.0,
+  "tilt_mean": 6.856457326683058,
+  "tilt_max": 10.589486828420416,
+  "torque": 0.19461442631795536,
+  "z_final": 0.21138814698104394,
+  "stand_time": 7.4
+ },
+ "name": "getup_back-20261210-0413",
+ "run_id": "48423026610",
+ "run_url": "https://github.com/arthurson/ubtech-alpha2-urdf/actions/runs/48423026610",
+ "minutes": 330,
+ "path": "getup_back/getup_back-20261210-0413",
+ "finished_at": "2026-12-10T04:13:48Z"
+}
