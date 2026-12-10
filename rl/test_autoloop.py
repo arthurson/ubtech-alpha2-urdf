@@ -28,6 +28,15 @@ lib_stand = ev(push=0.9, tilt=0.2, x=0.0); lib_stand['task'] = 'walk_lib'; lib_s
 assert score(lib_stand, B0) == 0.0, 'the walk gate applies to walk_lib as well'
 assert f50([8, 12, 16], [1, .5, 0]) == 16 - 0 or True
 assert f50([8, 12, 16], [1, 1, 1]) == 16 and f50([8, 12, 16], [.2, 0, 0]) == 8
+
+# --- residual tasks: a candidate has to beat the zero-residual baseline, otherwise it is not accepted
+st = A.new_state('lib-t', 'walk_lib', 2, 10, 5, 2, 0); st['gen'] = 1
+Bl = ev(push=0.4, tilt=9.0, x=0.22, task='walk_lib'); Bl['clean']['x_target'] = 0.23
+worse = ev(push=0.3, tilt=6.0, x=0.08, task='walk_lib'); worse['clean']['x_target'] = 0.23
+better = ev(push=0.7, tilt=6.0, x=0.22, task='walk_lib'); better['clean']['x_target'] = 0.23
+d = A.review(st, [dict(id='a', cand=0, cfg={}, eval=worse, timesteps=1)], Bl); assert not d['accepted'] and st['champion'] is None and st['baseline_score'] > score(worse, Bl)
+d = A.review(st, [dict(id='b', cand=0, cfg={}, eval=better, timesteps=1)], None); assert d['accepted'] and st['champion']['score'] > st['baseline_score']
+print('baseline bar ok')
 # --- plan
 st = A.new_state('t1', 'walk', 3, 60, 4, 2, 7); p0 = A.plan(st)
 assert [c['id'] for c in p0['candidates']] == ['g0c0', 'g0c1', 'g0c2'] and [c['baseline'] for c in p0['candidates']] == [True, False, False]

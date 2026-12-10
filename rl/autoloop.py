@@ -20,19 +20,20 @@ from scoring import score
 from publish import policy_name
 
 MARGIN, TARGET, SIGMA0, SIGMA_MIN = 0.01, 0.95, 0.35, 0.1
+RESIDUAL_TASKS = ('walk_lib', 'walk_ref')
 TARGETS = {'walk': 0.80, 'walk_ref': 0.75, 'walk_lib': 0.75, 'stand': 0.90, 'getup_back': 0.90, 'getup_front': 0.90}   # per task: 0.95 is unreachable for walk (reference gait is slower than the command)
 TUNE = {   # key: (lo, hi, kind)   kind: log = multiplicative noise, lin = additive, int = rounded multiplicative
     'push_force': (4.0, 24.0, 'log'), 'push_steps': (1, 10, 'int'), 'push_prob': (0.3, 1.0, 'lin'),
     'w_tilt': (0.5, 8.0, 'log'), 'w_smooth': (0.003, 0.3, 'log'), 'w_torque': (0.0003, 0.02, 'log'),
-    'w_pose': (0.02, 1.0, 'log'), 'w_track': (0.3, 3.0, 'log'), 'w_up': (0.1, 3.0, 'log'), 'w_stand': (0.3, 6.0, 'log'), 'w_air': (0.1, 2.0, 'log'), 'w_alt': (0.05, 2.0, 'log'), 'w_step': (0.1, 2.0, 'log'),
+    'w_pose': (0.02, 1.0, 'log'), 'w_track': (0.3, 3.0, 'log'), 'w_up': (0.1, 3.0, 'log'), 'w_stand': (0.3, 6.0, 'log'), 'w_air': (0.1, 2.0, 'log'), 'w_alt': (0.05, 2.0, 'log'), 'w_res': (0.01, 0.5, 'log'), 'w_step': (0.1, 2.0, 'log'),
     'cmd_vx': (0.03, 0.06, 'log'), 'cmd_vy': (0.02, 0.04, 'log'), 'cmd_wz': (0.3, 0.5, 'log'),   # lower bounds = the START values: the loop used to shrink the commands (0.03 -> 0.019 m/s) because a smaller command is an easier score
 }
 TASK_KEYS = {'stand': ['push_force', 'push_steps', 'push_prob', 'w_tilt', 'w_smooth', 'w_torque', 'w_pose', 'w_step'],
              'walk': ['push_force', 'push_steps', 'push_prob', 'w_tilt', 'w_smooth', 'w_torque', 'w_track', 'w_air', 'w_alt', 'cmd_vx', 'cmd_vy', 'cmd_wz'],   # velocity walk (forward / back / left / right / turn)
-             'walk_ref': ['push_force', 'push_steps', 'push_prob', 'w_tilt', 'w_smooth', 'w_torque', 'w_track'],   # imitation of the official forward walk
-    'walk_lib': ['push_force', 'push_steps', 'push_prob', 'w_tilt', 'w_smooth', 'w_torque', 'w_track', 'w_alt']}   # command-selected reference library + residual
+             'walk_ref': ['push_force', 'push_steps', 'push_prob', 'w_tilt', 'w_smooth', 'w_torque', 'w_track', 'w_res'],   # imitation of the official forward walk
+    'walk_lib': ['push_force', 'push_steps', 'push_prob', 'w_tilt', 'w_smooth', 'w_torque', 'w_track', 'w_alt', 'w_res']}   # command-selected reference library + residual
 for _t in ('getup_back', 'getup_front'): TASK_KEYS[_t] = ['push_force', 'push_steps', 'push_prob', 'w_up', 'w_stand', 'w_track', 'w_smooth', 'w_torque']
-START = {'push_force': 6.0, 'push_steps': 5, 'push_prob': 0.7, 'w_tilt': 2.0, 'w_smooth': 0.02, 'w_torque': 0.002, 'w_pose': 0.1, 'w_track': 1.0, 'w_up': 0.5, 'w_stand': 1.0, 'w_air': 0.5, 'w_alt': 0.3, 'w_step': 0.5,
+START = {'push_force': 6.0, 'push_steps': 5, 'push_prob': 0.7, 'w_tilt': 2.0, 'w_smooth': 0.02, 'w_torque': 0.002, 'w_pose': 0.1, 'w_track': 1.0, 'w_up': 0.5, 'w_stand': 1.0, 'w_air': 0.5, 'w_alt': 0.3, 'w_res': 0.05, 'w_step': 0.5,
          'cmd_vx': 0.03, 'cmd_vy': 0.02, 'cmd_wz': 0.3}
 ID_RE_MAX = 20
 
@@ -121,6 +122,9 @@ def review(state, results, baseline_eval=None):
         return dict(accepted=False, winner=None, stop=True, reason=state['reason'])
     best = max(ok, key=lambda r: (r['score'], r['eval']['clean']['survive'], r['eval']['push']['mean']))
     champ = state['champion']; accepted = champ is None or best['score'] > champ['score'] + MARGIN
+    if state['task'] in RESIDUAL_TASKS and base:   # residual tasks: the zero-residual reference IS a policy - a candidate has to beat it, otherwise training made it worse and nothing is accepted
+        state['baseline_score'] = bs = score(base, base)
+        if best['score'] <= bs + MARGIN: accepted = False
     for r in results:
         e = r.get('eval') or {}; c, p = e.get('clean', {}), e.get('push', {})
         state['history'].append(dict(gen=gen, id=r['id'], cand=r['cand'], cfg=r['cfg'], score=r.get('score'), push_mean=p.get('mean'), f50=p.get('f50'), tilt_mean=c.get('tilt_mean'),

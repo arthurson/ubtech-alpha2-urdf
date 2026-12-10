@@ -120,8 +120,10 @@ if __name__ == '__main__':
     m = evaluate(None if a.baseline else a.model, a.task, a.ref, a.seeds, a.push_seeds, [float(x) for x in a.forces.split(',')], a.push_steps, a.workers)
     base = json.load(open(a.base_json)) if a.base_json and os.path.exists(a.base_json) else None
     m['score'] = score(m, base if not a.baseline else m); m['seconds'] = round(time.time() - t0, 1)
+    if base and not a.baseline and a.task in ('walk_lib', 'walk_ref'): m['baseline_score'] = score(base, base); m['beats_baseline'] = bool(m['score'] > m['baseline_score'])   # residual tasks: the zero-residual reference is the bar
     json.dump(m, open(a.out, 'w'), indent=1)
     c, p = m['clean'], m['push']
     if 'z_final' in c: print(f"[eval] score {m['score']:.3f} | get-up success {c['survive']:.2f} stand time {c['stand_time']} s final tilt {c['tilt_mean']:.1f} deg z {c['z_final']:.3f} | after-standing push {p['steps']}x0.02s survive {['%.0f%%' % (100 * v) for v in p['survive']]} @ {p['forces']} N | {m['seconds']}s", flush=True); sys.exit(0)
+    if 'beats_baseline' in m: print(f"[eval] zero-residual baseline {m['baseline_score']:.3f}: this policy {'BEATS' if m['beats_baseline'] else 'does NOT beat'} it")
     print(f"[eval] score {m['score']:.3f} | clean survive {c['survive']:.2f} x {c['x_mean']:.3f} m |y| {c['y_abs']:.3f} tilt {c['tilt_mean']:.1f}/{c['tilt_max']:.0f} deg torque {c['torque']:.3f}"
           f" | push {p['steps']}x0.02s survive {['%.0f%%' % (100 * v) for v in p['survive']]} @ {p['forces']} N, f50 {p['f50']:.1f} N | moved {['%.2f' % v for v in p.get('disp', [])]} m, stepping steps {['%.1f' % v for v in p.get('stepped', [])]} | {m['seconds']}s", flush=True)

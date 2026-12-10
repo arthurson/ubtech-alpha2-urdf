@@ -43,4 +43,13 @@ for i, name in enumerate(E.LIB_NAMES[1:], 1):
     if name == 'left': assert d[1] > 0.02, d
     if name == 'right': assert d[1] < -0.02, d
 print('entries survive 12 s open loop and move as named ok')
+
+# --- reward shaping after the first training: residual penalty, narrow velocity reward, set_cfg
+env.cmd_fixed = (n[0], 0, 0); env.reset(seed=2); E.CFG['w_res'] = 0.0; r0 = [env.step(np.zeros(20))[1] for _ in range(3)]
+env.reset(seed=2); E.CFG['w_res'] = 0.5; r1 = [env.step(np.ones(20))[1] for _ in range(3)]; E.CFG['w_res'] = E._DEF['w_res']
+assert E.CFG['w_res'] == 0.05 and np.mean(r1) < np.mean(r0) - 3.0, (r0, r1)   # sum(a^2) over the 16 free joints x 0.5 = 8 per step
+assert env.set_cfg(push_prob=5.0) == {'push_prob': 1.0} and E.CFG['push_prob'] == 1.0; env.set_cfg(push_prob=E._DEF['push_prob'])   # clamped like the environment variables
+# standing still must NOT earn the velocity reward of a walking command (it used to earn ~77% of it)
+sg = env.SIG * env.nominal; assert np.exp(-(n[0] / sg[0]) ** 2) < 0.2 and np.exp(-(n[2] / sg[2]) ** 2) < 0.2
+print('residual penalty, set_cfg, velocity reward width ok')
 print('ALL WALK_LIB TESTS PASSED')

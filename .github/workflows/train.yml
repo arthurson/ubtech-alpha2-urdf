@@ -54,7 +54,11 @@ jobs:
           python rl/train.py --task "$TASK" --minutes "$MINUTES" --seed "$SEED" "${REFARG[@]}" --out rl/out --resume rl/out/model.zip
       - name: "Evaluate (strict: push survival / distance / tilt)"
         continue-on-error: true
-        run: python rl/evaluate.py --model rl/out/model.zip --task "$TASK" --out rl/out/eval.json
+        run: |
+          # residual tasks (walk_lib, walk_ref): the zero-residual reference is the bar - evaluate it too and say whether the policy beats it (eval.json: baseline_score / beats_baseline)
+          BASEARG=()
+          case "$TASK" in walk_lib|walk_ref) python rl/evaluate.py --baseline --task "$TASK" --out rl/out/eval_baseline.json && BASEARG=(--base-json rl/out/eval_baseline.json);; esac
+          python rl/evaluate.py --model rl/out/model.zip --task "$TASK" --out rl/out/eval.json "${BASEARG[@]}"
       - name: Save checkpoint for the next run
         if: always()
         uses: actions/cache/save@v4

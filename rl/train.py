@@ -8,9 +8,14 @@ import alpha2_env as E
 from policy_nets import Alpha2Policy, POLICY_KWARGS   # fixed obs scale + tanh action mean (see policy_nets.py)
 from alpha2_env import CFG, make_env, REF_DEFAULT, TASKS, OBS_DIM, OBS_LAYOUT, CTRL_DT, GAIT_PERIOD, MOVE_OVERLAP, MAX_SPEED_DPS
 
-class Budget(BaseCallback):   # stop + checkpoint when the wall-clock budget is used up; also records the learning curve
-    def __init__(self, minutes, out, every=600, curve=None, curve_every=10):
-        super().__init__(); self.end = time.time() + minutes * 60; self.out, self.every, self.last = out, every, time.time()
+RESIDUAL = ('walk_lib', 'walk_ref')   # a stable reference does most of the work: small exploration noise (std 0.05 instead of 0.37 - noise 0.37 made the zero-residual reference fall 5 of 5 times) + the w_res penalty
+
+
+class Budget(BaseCallback):   # stop + checkpoint when the wall-clock budget is used up; also records the learning curve; optional push warm-up
+    def __init__(self, minutes, out, every=600, curve=None, curve_every=10, env=None, warmup=0.0, push_prob=0.0):
+        super().__init__(); self.end = time.time() + minutes * 60; self.env, self.warm_end, self.push_prob = env, time.time() + warmup * 60 if warmup > 0 else 0.0, push_prob
+        if self.warm_end: env.env_method('set_cfg', push_prob=0.0); print('push warm-up: no pushes for the first %.1f min' % warmup, flush=True)
+        self.out, self.every, self.last = out, every, time.time()
         self.curve, self.curve_every, self.it = curve if curve is not None else [], curve_every, 0
         self.t0, self.s0 = time.time(), (self.curve[-1]['s'] if self.curve else 0)    # training seconds continue across resumed runs
     def _on_rollout_end(self):   # every PPO iteration (n_envs * n_steps env steps)
@@ -21,6 +26,8 @@ class Budget(BaseCallback):   # stop + checkpoint when the wall-clock budget is 
                                    len=round(float(np.mean([e['l'] for e in buf])), 1), rew=round(float(np.mean([e['r'] for e in buf])), 2)))
     def save_curve(self): json.dump(self.curve, open(os.path.join(self.out, 'curve.json'), 'w'), separators=(',', ':'))
     def _on_step(self):
+        if self.warm_end and time.time() > self.warm_end:
+            self.env.env_method('set_cfg', push_prob=self.push_prob); self.warm_end = 0.0; print('push warm-up over: push_prob = %.2f' % self.push_prob, flush=True)
         if time.time() - self.last > self.every:
             self.model.save(os.path.join(self.out, 'model')); self.save_curve(); self.last = time.time()
             print(f'[ckpt] {self.num_timesteps} steps', flush=True)
@@ -41,7 +48,7 @@ def export_onnx(model, path, nobs=OBS_DIM, scale=0.3, mask=None):
                       dynamic_axes={'obs': {0: 'batch'}, 'action': {0: 'batch'}, 'delta': {0: 'batch'}}, opset_version=17, dynamo=False)
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('--minutes', type=float, default=20); ap.add_argument('--out', default='rl/out')
+    ap = argparse.ArgumentParser(); ap.add_argument('--minutes', type=float, default=20); ap.add_argument('--push-warmup', type=float, default=-1.0, help='minutes without pushes at the start of a NEW training (default: 30 for walk_lib / walk_ref, else 0)'); ap.add_argument('--out', default='rl/out')
     ap.add_argument('--task', default='stand', choices=list(TASKS)); ap.add_argument('--ref', default=None, help='reference json (default: rl/ref/ of the task)')
     ap.add_argument('--resume', default=''); ap.add_argument('--envs', type=int, default=os.cpu_count() or 2); ap.add_argument('--seed', type=int, default=0)
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True); torch.set_num_threads(1); print('env cfg:', CFG, flush=True)
@@ -62,9 +69,12 @@ if __name__ == '__main__':
         model.ent_coef, model.target_kl = 0.002, 0.03   # old checkpoints were trained without entropy; keep exploring on resume
         try: curve = [c for c in json.load(open(os.path.join(a.out, 'curve.json'))) if c['t'] <= model.num_timesteps]   # keep the earlier part of the curve
         except (OSError, ValueError, KeyError, TypeError): curve = []
-    else: model = PPO(Alpha2Policy, env, n_steps=256, batch_size=1024, learning_rate=3e-4, gamma=0.99, ent_coef=0.002, target_kl=0.03, seed=a.seed, verbose=1, policy_kwargs=POLICY_KWARGS)
-    cb = Budget(a.minutes, a.out, curve=curve)
+    else: model = PPO(Alpha2Policy, env, n_steps=256, batch_size=1024, learning_rate=3e-4, gamma=0.99, ent_coef=0.002, target_kl=0.03, seed=a.seed, verbose=1, policy_kwargs=dict(POLICY_KWARGS, log_std_init=-3.0 if a.task in RESIDUAL else POLICY_KWARGS['log_std_init']))
+    warm = a.push_warmup if a.push_warmup >= 0 else (30.0 if a.task in RESIDUAL else 0.0)   # default: 30 min without pushes for the residual tasks
+    if model.num_timesteps > 0: warm = 0.0   # a resumed training already knows how to stand
+    cb = Budget(a.minutes, a.out, curve=curve, env=env, warmup=warm, push_prob=CFG['push_prob'])
     model.learn(total_timesteps=10**10, callback=cb, reset_num_timesteps=False, log_interval=10)
+    if cb.warm_end: env.env_method('set_cfg', push_prob=cb.push_prob)   # stopped inside the warm-up: restore before the evaluation (DummyVecEnv shares CFG with this process)
     model.save(os.path.join(a.out, 'model')); cb.save_curve(); export_onnx(model, os.path.join(a.out, 'policy.onnx'), env.observation_space.shape[0], env.get_attr('SCALE')[0], env.get_attr('MASK')[0])
     if a.ref: import shutil; shutil.copy(a.ref, os.path.join(a.out, 'ref.json'))   # the web player needs the same reference
     ev = make_env(a.task, ref=a.ref); L = []; X = []; S = []; EPMAX = ev.EP; extra = {}
@@ -103,7 +113,7 @@ if __name__ == '__main__':
     print('eval episode length (max %d = never fell):' % EPMAX, L, 'mean', np.mean(L), '| final x [m]:', np.round(X, 2).tolist())
     meta = dict(task=a.task, seed=a.seed, cfg=CFG, timesteps=int(model.num_timesteps), eval_max_len=EPMAX,
                 eval_lens=[int(x) for x in L], eval_mean_len=float(np.mean(L)), eval_final_x=[round(float(x), 3) for x in X],
-                ctrl_dt=CTRL_DT, gait_period=float(getattr(ev, 'GAIT_PERIOD', GAIT_PERIOD)), default_pose='zero', plant=dict(version=2, move_overlap=MOVE_OVERLAP, max_speed_dps=MAX_SPEED_DPS, quantize_deg=1, obs_q='commanded'), obs_dim=OBS_DIM, obs_layout=OBS_LAYOUT, net='scaled-tanh-v1', act_mask=[float(x) for x in ev.MASK], act_scale=float(ev.SCALE), **extra)
+                ctrl_dt=CTRL_DT, gait_period=float(getattr(ev, 'GAIT_PERIOD', GAIT_PERIOD)), default_pose='zero', plant=dict(version=2, move_overlap=MOVE_OVERLAP, max_speed_dps=MAX_SPEED_DPS, quantize_deg=1, obs_q='commanded'), obs_dim=OBS_DIM, obs_layout=OBS_LAYOUT, net='scaled-tanh-v1', push_warmup_min=warm, act_mask=[float(x) for x in ev.MASK], act_scale=float(ev.SCALE), **extra)
     if a.task == 'walk_ref': meta['baseline_mean_len'] = float(np.mean(B))
     if getup: meta.update(success=float(np.mean(S)), baseline_success=float(np.mean(BS)))
     if getup:   # the lying side comes from the task; the reference may be either official stand-up action (rl/ref/frontstand.json | backstand.json | your own)

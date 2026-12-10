@@ -24,6 +24,7 @@
     { k: 'w_smooth', def: 0.02, min: 0, max: 1, step: 0.01, g: 'rew' },
     { k: 'w_torque', def: 0.002, min: 0, max: 0.05, step: 0.001, g: 'rew' },
     { k: 'w_air', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: ['walk'] },
+    { k: 'w_res', def: 0.05, min: 0, max: 1, step: 0.01, g: 'rew', t: ['walk_lib', 'walk_ref'] },
     { k: 'w_alt', def: 0.3, min: 0, max: 3, step: 0.1, g: 'rew', t: ['walk', 'walk_lib'] },
     { k: 'w_step', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: ['stand', 'walk', 'walk_lib'] },
     { k: 'cmd_vx', def: 0.03, min: 0, max: 0.3, step: 0.01, g: 'cmd', t: ['walk'] },
