@@ -67,6 +67,7 @@ HEAD_YAW, HEAD_PITCH = 18, 19  # joint indices of head_yaw / head_pitch
 # (the web player's cloud-training panel / train.yml `cfg` input sets it). Values are clamped to the ranges below; unknown keys are ignored.
 # push_steps = how long one push is held in units of 0.02 s (1 = 20 ms, 5 = 0.1 s = half a control step; default 6 N x 0.1 s).
 # w_res = residual tasks (walk_lib, walk_ref): penalty w_res * sum(action^2).  Without it the policy pegged the residual at +-1 (it then scored ~half of the zero-residual reference).
+# w_vel = walk_lib: weight of the velocity-tracking reward (max 1 x w_vel per step; 2.0 after the first training: the policy gave up speed for stability).
 # w_alt = bonus per control step in which the single-support foot is the OTHER one than at the last single-support step (walking commands: gives a gradient towards
 # alternating steps long before the body moves; w_air is paid for single support without the old 'x speed' factor, which paid nothing until the robot already walked).
 # w_step = push recovery by STEPPING (stand, and walk with a zero command): for RECOVER_STEPS control steps after a push the pose / speed penalties are
@@ -74,9 +75,9 @@ HEAD_YAW, HEAD_PITCH = 18, 19  # joint indices of head_yaw / head_pitch
 # cmd_vx / cmd_vy / cmd_wz = maximum velocity command of the walk task (m/s, m/s, rad/s). obs layout, CTRL_DT, SCALE_* are NOT tunable
 # (they must match web/mj-sim.js).
 _DEF = dict(push_force=6.0, push_steps=5.0, push_prob=0.7, w_tilt=2.0, w_pose=0.1, w_smooth=0.02, w_torque=0.002, w_track=1.0, w_up=0.5, w_stand=1.0,
-            w_air=0.5, w_step=0.5, w_alt=0.3, w_res=0.05, cmd_vx=0.03, cmd_vy=0.02, cmd_wz=0.3)
+            w_air=0.5, w_step=0.5, w_alt=0.3, w_res=0.02, w_vel=2.0, cmd_vx=0.03, cmd_vy=0.02, cmd_wz=0.3)
 _LIM = dict(push_force=(0, 80), push_steps=(1, 25), push_prob=(0, 1), w_tilt=(0, 10), w_pose=(0, 2), w_smooth=(0, 1), w_torque=(0, 0.05), w_track=(0, 5), w_up=(0, 5), w_stand=(0, 10),
-            w_air=(0, 3), w_step=(0, 3), w_alt=(0, 3), w_res=(0, 1), cmd_vx=(0, 0.3), cmd_vy=(0, 0.2), cmd_wz=(0, 2))
+            w_air=(0, 3), w_step=(0, 3), w_alt=(0, 3), w_res=(0, 1), w_vel=(0, 5), cmd_vx=(0, 0.3), cmd_vy=(0, 0.2), cmd_wz=(0, 2))
 def _load_cfg():
     c = dict(_DEF)
     try: u = json.loads(os.environ.get('ALPHA2_CFG') or '{}')
@@ -358,7 +359,15 @@ LIB_NAMES = ('stand', 'fwd', 'back', 'left', 'right', 'turnl', 'turnr')
 LIB_BLEND = 5            # control steps (1 s at 200 ms)
 LIB_DEADBAND = 0.5       # an entry is selected when its axis has at least this fraction of the nominal speed, else 'stand'
 LIB_PROB = (0.2, 0.2, 0.1, 0.12, 0.12, 0.13, 0.13)   # training command mix, in LIB_NAMES order
+LIB_SEQ = ('fwd', 'left', 'stand', 'turnl', 'back', 'right', 'turnr')   # rl/evaluate.py command sequence: every entry once, 8 s each, every segment is an entry switch
 LIB_CMD_EVERY = int(round(8 / CTRL_DT))               # the official forward / back walk needs ~4.7 s of start-up before its gait loop, so commands are held 8 s
+
+
+def lib_cmd(i, nominal):
+    """the nominal velocity command (vx, vy, wz) of entry i (0 = stand)"""
+    u = np.zeros(3)
+    if i: u[(i - 1) // 2] = (1.0 if (i - 1) % 2 == 0 else -1.0) * nominal[(i - 1) // 2]
+    return u
 
 
 def lib_select(cmd, nominal):
@@ -375,15 +384,14 @@ def load_lib(path):
 
 class WalkLibEnv(Alpha2Env):
     """Velocity walking with a command-selected reference library + residual policy (see the block comment above).  env.cmd_fixed = one of the nominal commands to hold it."""
-    SCALE = SCALE_REF; EP = EP_WALK; MASK = MASK_LOCKED; SIG = 0.75   # velocity reward width = SIG x the nominal speed of the axis (the body velocity of ONE control step is noisy, so not tighter)
+    SCALE = SCALE_REF; EP = EP_WALK; MASK = MASK_LOCKED; SMOOTH = 0.5; SIG = 0.75   # velocity reward width = SIG x the nominal speed of the axis (the body velocity of ONE control step is noisy, so not tighter)
     def __init__(self, ref=os.path.join(PKG, 'rl', 'ref', 'lib.json'), **kw):
-        super().__init__(**kw); self.lib, self.nominal = load_lib(ref); self.entry = 0; self.k0 = 0; self.bfrom = self.q0.copy(); self.sel_pre = None
+        super().__init__(**kw); self.lib, self.nominal = load_lib(ref); self.entry = 0; self.k0 = 0; self.bfrom = self.q0.copy(); self.sel_pre = None; self.cmd_seq = None
     def command(self): return self.cmd
     def _new_cmd(self):
         if self.cmd_fixed is not None: self.cmd = np.array(self.cmd_fixed, float); return
-        i = int(self.rng.choice(len(LIB_NAMES), p=LIB_PROB)); u = np.zeros(3)
-        if i: u[(i - 1) // 2] = (1.0 if (i - 1) % 2 == 0 else -1.0) * self.nominal[(i - 1) // 2]
-        self.cmd = u
+        if self.cmd_seq is not None: self.cmd = np.array(self.cmd_seq[(self.t // LIB_CMD_EVERY) % len(self.cmd_seq)], float); return   # evaluation: a fixed sequence, one entry per LIB_CMD_EVERY
+        self.cmd = lib_cmd(int(self.rng.choice(len(LIB_NAMES), p=LIB_PROB)), self.nominal)
     def _select(self):   # a different entry: restart it at its frame 0 and blend from the pose commanded now
         e = lib_select(self.cmd, self.nominal)
         if e != self.entry: self.sel_pre = (self.entry, self.k0, self.bfrom.copy()); self.entry, self.k0, self.bfrom = e, self.t, np.radians(self.cur)
@@ -403,14 +411,14 @@ class WalkLibEnv(Alpha2Env):
         R = d.xmat[1].reshape(3, 3); yaw = np.arctan2(R[1, 0], R[0, 0]); c, s = np.cos(yaw), np.sin(yaw)
         vb = np.array([c * d.qvel[0] + s * d.qvel[1], -s * d.qvel[0] + c * d.qvel[1]]); wz = float((R @ d.qvel[3:6])[2])
         tilt = self._tilt(); z = d.qpos[2]; fallen = z < FALL_Z or tilt > FALL_TILT
-        common = CFG['w_tilt'] * tilt ** 2 + CFG['w_smooth'] * np.sum((a - self.prev) ** 2) + CFG['w_torque'] * np.sum(d.actuator_force[self.act] ** 2) + CFG['w_res'] * np.sum(a ** 2)
+        common = CFG['w_tilt'] * tilt ** 2 + self.SMOOTH * CFG['w_smooth'] * np.sum((a - self.prev) ** 2) + CFG['w_torque'] * np.sum(d.actuator_force[self.act] ** 2) + CFG['w_res'] * np.sum(a ** 2)
         if self.entry != 0:   # walking: follow the reference + move as commanded + alternate the support foot
             err = np.mean((d.qpos[self.qadr] - qr) ** 2); cs = self.contact; side = (0 if cs[0] else 1) if cs[0] != cs[1] else None; alt = 0.0
             if side is not None:
                 if self.last_side is not None and side != self.last_side: alt = 1.0
                 self.last_side = side
             sg = self.SIG * self.nominal; r_vel = 0.5 * (np.exp(-np.sum(((self.cmd[:2] - vb) / sg[:2]) ** 2)) + np.exp(-((self.cmd[2] - wz) / sg[2]) ** 2))
-            r = 0.5 + CFG['w_track'] * np.exp(-60 * err) + r_vel + CFG['w_alt'] * alt - common - 0.05 * np.sum(d.qvel[3:5] ** 2)
+            r = 0.5 + CFG['w_track'] * np.exp(-60 * err) + CFG['w_vel'] * r_vel + CFG['w_alt'] * alt - common - 0.05 * np.sum(d.qvel[3:5] ** 2)
         else:                 # stand: the 'stand' task reward (balance, push recovery by stepping)
             dq = d.qpos[self.qadr] - self.q0; rec = self._recovering(); k = 0.2 if rec else 1.0
             r = 1.0 - common - k * CFG['w_pose'] * np.sum(dq ** 2) - k * 0.5 * np.sum(d.qvel[:2] ** 2) + (CFG['w_step'] * single if rec else -0.4 * CFG['w_step'] * single)

@@ -47,9 +47,24 @@ print('entries survive 12 s open loop and move as named ok')
 # --- reward shaping after the first training: residual penalty, narrow velocity reward, set_cfg
 env.cmd_fixed = (n[0], 0, 0); env.reset(seed=2); E.CFG['w_res'] = 0.0; r0 = [env.step(np.zeros(20))[1] for _ in range(3)]
 env.reset(seed=2); E.CFG['w_res'] = 0.5; r1 = [env.step(np.ones(20))[1] for _ in range(3)]; E.CFG['w_res'] = E._DEF['w_res']
-assert E.CFG['w_res'] == 0.05 and np.mean(r1) < np.mean(r0) - 3.0, (r0, r1)   # sum(a^2) over the 16 free joints x 0.5 = 8 per step
+assert E.CFG['w_res'] == E._DEF['w_res'] and np.mean(r1) < np.mean(r0) - 3.0, (r0, r1)   # sum(a^2) over the 16 free joints x 0.5 = 8 per step
 assert env.set_cfg(push_prob=5.0) == {'push_prob': 1.0} and E.CFG['push_prob'] == 1.0; env.set_cfg(push_prob=E._DEF['push_prob'])   # clamped like the environment variables
 # standing still must NOT earn the velocity reward of a walking command (it used to earn ~77% of it)
 sg = env.SIG * env.nominal; assert np.exp(-(n[0] / sg[0]) ** 2) < 0.2 and np.exp(-(n[2] / sg[2]) ** 2) < 0.2
 print('residual penalty, set_cfg, velocity reward width ok')
+
+# --- command sequence (evaluation) + velocity reward weight
+seq = [E.lib_cmd(E.LIB_NAMES.index(x), n) for x in E.LIB_SEQ]; env.cmd_fixed = None; env.cmd_seq = seq; env.reset(seed=0); assert np.allclose(env.cmd, seq[0]) and env.entry == 1
+for i in range(1, len(seq)):   # entry after each LIB_CMD_EVERY steps follows the sequence
+    env.t = i * E.LIB_CMD_EVERY - 1; env.step(np.zeros(20)); assert np.allclose(env.cmd, seq[i]) and env.entry == E.lib_select(seq[i], n), i
+assert [E.lib_select(c, n) for c in seq] == [E.LIB_NAMES.index(x) for x in E.LIB_SEQ] and sorted(E.LIB_SEQ) == sorted(E.LIB_NAMES)
+env.cmd_seq = None; env.cmd_fixed = (n[0], 0, 0)
+E.CFG['w_vel'] = 0.0; env.reset(seed=4); ra = [env.step(np.zeros(20))[1] for _ in range(30)]; E.CFG['w_vel'] = 4.0; env.reset(seed=4); rb = [env.step(np.zeros(20))[1] for _ in range(30)]; E.CFG['w_vel'] = E._DEF['w_vel']
+assert np.sum(rb) > np.sum(ra), 'w_vel scales the velocity reward'
+# the sequence evaluation of rl/evaluate.py on the zero-residual baseline: runs, reports per segment accuracy in 0..1
+import evaluate as EV
+EV._init(None, 'walk_lib', None); q = EV._episode_seq(3000); assert q['total'] == len(E.LIB_SEQ) * E.LIB_CMD_EVERY and 0 < q['steps'] <= q['total'] and len(q['seg']) == len(E.LIB_SEQ)
+assert q['seg'][E.LIB_SEQ.index('stand')] is None and all(0.0 <= v <= 1.0 for v in q['seg'] if v is not None), q
+print('command sequence evaluation ok (baseline survived %d of %d steps)' % (q['steps'], q['total']))
+
 print('ALL WALK_LIB TESTS PASSED')

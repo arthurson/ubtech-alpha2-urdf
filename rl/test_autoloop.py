@@ -37,6 +37,14 @@ better = ev(push=0.7, tilt=6.0, x=0.22, task='walk_lib'); better['clean']['x_tar
 d = A.review(st, [dict(id='a', cand=0, cfg={}, eval=worse, timesteps=1)], Bl); assert not d['accepted'] and st['champion'] is None and st['baseline_score'] > score(worse, Bl)
 d = A.review(st, [dict(id='b', cand=0, cfg={}, eval=better, timesteps=1)], None); assert d['accepted'] and st['champion']['score'] > st['baseline_score']
 print('baseline bar ok')
+
+# --- walk_lib with a command-sequence result: survival of the sequence and speed accuracy count
+def sq(**kw): e = ev(push=0.5, tilt=6.0, x=0.2, task='walk_lib'); e['clean']['x_target'] = 0.23; e['seq'] = dict(survive_frac=1.0, speed=0.8, survive_full=1.0, **kw); return e
+a, b, c = sq(), sq(), sq(); b['seq']['survive_frac'] = 0.5; b['seq']['survive_full'] = 0.0; c['seq']['speed'] = 0.2
+assert score(a, None) > score(b, None) + 0.1 and score(a, None) > score(c, None) + 0.1, (score(a, None), score(b, None), score(c, None))
+d = sq(); d['clean']['x_mean'] = 0.0; assert score(d, None) == 0.0   # the forward gate still applies
+print('sequence score ok')
+
 # --- plan
 st = A.new_state('t1', 'walk', 3, 60, 4, 2, 7); p0 = A.plan(st)
 assert [c['id'] for c in p0['candidates']] == ['g0c0', 'g0c1', 'g0c2'] and [c['baseline'] for c in p0['candidates']] == [True, False, False]
