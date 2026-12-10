@@ -45,7 +45,7 @@ UBTECH Alpha 2 嘅標準 URDF（20 粒轉向關節、21 條 link），由
 - **控制週期預設 200 ms**（`CTRL_DT`，100 個 2 ms 物理步；0–40 ms 動作延遲＋每步 jitter）。`train-rl` 同 web panel 嘅 `ctrl_dt` 可以揀 0.1／0.05／0.02 秒（10／20／50 Hz，動作更順；真機 <200 ms 要 `fast=true`，實驗性）。50 Hz 嘅 ref 按控制週期內插。`push_steps` 單位仍然係 0.02 秒。
 - **Task**：`stand`、`walk`（速度指令：前／後／左／右／轉身，每 4 秒換指令，15% 企定、15% 原地轉；參考 Rhoban/mjlab_microban；冇 ref，phase 用官方前行 loop 嘅 3.8 秒自由運行時鐘；預設範圍 `cmd_vx/vy/wz` ＝ 0.03 m/s、0.02 m/s、0.3 rad/s）、`walk_ref`（原本模仿官方前行）、`getup_back`、`getup_front`。
 - Player：載入速度 policy 後出現「速度」一行（vx／vy／wz slider；鍵盤 W/S、A/D、Q/E，空白＝停）。
-- 測試：`python rl/test_env.py`、`rl/test_getup.py`、`rl/test_autoloop.py`、`rl/test_ctrl_dt.py`（非預設控制週期）；JS 對 Python：`python rl/dump_parity.py /tmp/parity.json && node web/tools/test-policy.mjs /tmp/parity.json`。
+- 測試：`python rl/test_env.py`、`rl/test_getup.py`、`rl/test_autoloop.py`、`rl/test_delete_policy.py`、`rl/test_ctrl_dt.py`（非預設控制週期）；JS 對 Python：`python rl/dump_parity.py /tmp/parity.json && node web/tools/test-policy.mjs /tmp/parity.json`。
 - 注意：200 ms 步長令每 CPU 小時嘅樣本數大約得返舊 20 ms 嘅 1/10；`walk`（速度任務）比 `walk_ref`（跟官方步態）難學好多，想要穩定前行優先用 `walk_ref`。想要最順嘅動作（似 2026-11 初嘅 20 ms policy）就用 `ctrl_dt=0.02`；真機安全優先就保持 0.2。
 - **autoloop 評分**：`upright` 用絕對 10°（zero-action baseline 企得太直，用佢做參考會令所有行路 policy 喺 upright 得 0 分）；`walk` 距離佔 0.3，`stand` 用 push 0.6＋upright 0.4；target 按 task（walk 0.80、walk_ref 0.75、stand 0.90、getup 0.90）。`walk` 仲可以俾 autoloop 調 `cmd_vx/vy/wz`：行得唔夠遠會自動降速，行得好先加速。
 

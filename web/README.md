@@ -69,6 +69,7 @@
 - 設定：任務（站穩／步行）、名稱、時長、接續上次 checkpoint；進階：推力、推嘅機率、傾斜／偏離企姿／跟隨動作／動作平滑／扭力權重、seed。
   預設值同原本寫死嘅一樣（見 `rl/alpha2_env.py` 嘅 `CFG`）；obs／action 格式同 `ACT_SCALE`／`DECIM` 唔開放（要同 `mj-sim.js` 一致）。
 - 「已訓練嘅 policy」清單：揀一個再撳「⬇ 載入」就交俾 RL policy 載入器（會自動開物理）。完成一次訓練後會自動揀返同載入嗰個 run 嘅結果。
+  卡右邊嘅 **🗑** 會永久刪除嗰個 policy（dispatch `.github/workflows/delete-policy.yml`，由 workflow 用自己嘅 `GITHUB_TOKEN` 改 `policies` branch 同 `index.json`；刪除前會確認一次，無法復原）。
 - 「比較／訓練曲線」：表格列出每個 policy 嘅時長、步數、評估存活、基準、同預設唔同嘅參數（撳一行就揀嗰個）；
   曲線圖畫訓練期間 `ep_len_mean`／`ep_rew_mean`，可以揀第二個 policy 疊埋一齊比較。
   曲線係訓練期間（有推力、隨機動作）嘅成績，通常低過最後評估。

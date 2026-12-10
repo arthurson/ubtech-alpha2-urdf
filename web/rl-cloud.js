@@ -6,6 +6,8 @@
 // The training itself runs on GitHub Actions (CPU); this page never runs it.
 // Token: a fine-grained personal access token for THIS repo only, permission "Actions: Read and write". It is typed in
 // the page, kept in memory (or localStorage if "remember" is ticked) and sent only to api.github.com. Never put it in the html.
+// Deleting a policy dispatches delete-policy.yml (the workflow has its own contents: write GITHUB_TOKEN), so the token
+// still only needs Actions: Read and write.
 // Reading status / results of a public repo needs no token (60 API requests per hour per IP without one).
 (function () {
   'use strict';
@@ -33,8 +35,8 @@
     rc_intro: ['', ''],
     rc_repo: ['Repo', 'Repo'],
     rc_token: ['Token', 'Token'],
-    rc_token_t: ['fine-grained token，只揀呢個 repo，權限 Actions: Read and write。只會傳去 api.github.com。',
-      'fine-grained token, this repo only, permission Actions: Read and write. Sent to api.github.com only.'],
+    rc_token_t: ['fine-grained token，只揀呢個 repo，權限 Actions: Read and write（訓練、取消同刪除都係經 workflow）。只會傳去 api.github.com。',
+      'fine-grained token, this repo only, permission Actions: Read and write (train, cancel and delete all dispatch a workflow). Sent to api.github.com only.'],
     rc_remember: ['記住', 'remember'],
     rc_remember_t: ['存入呢個瀏覽器嘅 localStorage（公用電腦唔好剔）', 'Store in this browser\'s localStorage (do not tick on a shared computer)'],
     rc_new_token: ['建立 token ↗', 'Create token ↗'],
@@ -84,6 +86,16 @@
     rc_refresh: ['↻ 狀態', '↻ Status'],
     rc_load: ['⬇ 載入', '⬇ Load'],
     rc_load_t: ['載入揀咗嗰個 policy 到上面嘅 RL policy', 'Load the selected policy into the RL policy box above'],
+    rc_del: ['🗑 刪除', '🗑 Delete'],
+    rc_del_t: ['永久刪除呢個 policy（由 policies branch 刪走，亦會更新 index.json）', 'Permanently delete this policy from the policies branch (updates index.json too)'],
+    rc_del_confirm: ['確定刪除「{name}」？\n\n會由 policies branch 刪走呢個 policy 同 index entry，無法復原。\n（Autoloop 嘅 champion checkpoint 唔會受影響。）',
+      'Delete "{name}"?\n\nThis removes the policy and its index entry from the policies branch. This cannot be undone.\n(The autoloop champion checkpoint is not affected.)'],
+    rc_del_no_token: ['刪除要 token（Actions: Read and write）', 'Deleting needs a token (Actions: Read and write)'],
+    rc_del_started: ['已送出刪除，等 GitHub 排隊…', 'Delete sent, waiting for GitHub to queue it…'],
+    rc_del_running: ['刪除中…', 'deleting…'],
+    rc_del_ok: ['已刪除，清單已更新', 'Deleted; the list is updated'],
+    rc_del_bad: ['刪除失敗：', 'Delete failed: '],
+    rc_del_timeout: ['刪除 run 仲未完成，去 Actions 睇下', 'The delete run has not finished; check the Actions tab'],
     rc_name: ['名稱', 'Name'],
     rc_name_t: ['留空＝自動（任務＋時間）。英文、數字、- 同 _，最多 32 字；同任務同名會覆蓋。', 'Empty = automatic (task + time). Letters, digits, - and _, max 32; the same task + name is overwritten.'],
     rc_bad_name: ['名稱只可用英文、數字、- 同 _（最多 32 字），而且唔可以係 legacy', 'Name: letters, digits, - and _ only (max 32), and not "legacy"'],
@@ -126,7 +138,7 @@
     rc_loop_gen: ['世代', 'generation'], rc_loop_champ: ['champion', 'champion'], rc_loop_pat_s: ['耐性', 'patience'],
     rc_run: ['查看 run ↗', 'View run ↗'],
     rc_no_repo: ['請輸入 repo（owner/名）', 'Enter the repo as owner/name'],
-    rc_no_token: ['要先貼 token 先可以開始訓練（只睇狀態同載入結果就唔使）', 'A token is needed to start training (not needed to just view status or load results)'],
+    rc_no_token: ['要先貼 token 先可以開始訓練或刪除 policy（只睇狀態同載入結果就唔使）', 'A token is needed to start training or delete a policy (not needed to just view status or load results)'],
     rc_started: ['已送出，等 GitHub 排隊…', 'Sent, waiting for GitHub to queue it…'],
     rc_queued: ['排隊中', 'queued'],
     rc_running: ['訓練中', 'running'],
@@ -141,7 +153,7 @@
     rc_steps: ['步', 'steps'],
     rc_e401: ['Token 無效或已過期', 'Token invalid or expired'],
     rc_e403: ['Token 冇權限：要 Actions: Read and write，同埋揀咗呢個 repo', 'Token lacks permission: needs Actions: Read and write on this repo'],
-    rc_e404: ['搵唔到 workflow／repo（repo 名錯，或者 token 冇揀呢個 repo，或者 train.yml 未 push）', 'Workflow/repo not found (wrong repo name, token not scoped to this repo, or train.yml not pushed yet)'],
+    rc_e404: ['搵唔到 workflow／repo（repo 名錯，或者 token 冇揀呢個 repo，或者 train.yml／delete-policy.yml 未 push）', 'Workflow/repo not found (wrong repo name, token not scoped to this repo, or train.yml / delete-policy.yml not pushed yet)'],
     rc_e422: ['GitHub 拒絕參數（422）：train.yml 可能語法錯、未 push，或者冇 workflow_dispatch（詳情見括號）', 'GitHub rejected the request (422): train.yml may have a YAML error, may not be pushed, or may lack workflow_dispatch (see the message in brackets)'],
     rc_tab_train: ["訓練", "Train"],
     rc_tab_pol: ["Policy", "Policies"],
@@ -149,10 +161,10 @@
     rc_conn_edit: ["⚙ 設定", "⚙ Setup"],
     rc_conn_check: ["檢查連線", "Check connection"],
     rc_conn_checking: ["檢查緊…", "checking…"],
-    rc_conn_ro: ["唯讀（未有 token：可睇結果／載入，唔可以開始訓練）", "read-only (no token: can view / load results, cannot start training)"],
+    rc_conn_ro: ["唯讀（未有 token：可睇結果／載入，唔可以開始訓練／刪除）", "read-only (no token: can view / load results, cannot start training / delete)"],
     rc_conn_ok: ["已連接 · token 有效", "connected · token valid"],
     rc_conn_bad: ["連線有問題（repo 名或 token）", "connection problem (repo name or token)"],
-    rc_token_hint: ["Token 只用嚟叫 GitHub Actions 開工同取消；只送去 api.github.com，唔會寫入 html。", "The token is only used to start / cancel GitHub Actions runs; it is sent to api.github.com only and never written into the html."],
+    rc_token_hint: ["Token 只用嚟叫 GitHub Actions 開工、取消同刪除 policy；只送去 api.github.com，唔會寫入 html。", "The token is only used to start / cancel GitHub Actions runs and delete policies; it is sent to api.github.com only and never written into the html."],
     rc_ts_stand: ["站穩", "Stand"],
     rc_th_stand: ["被推唔跌，會踏步穩住", "Resists pushes, steps to recover"],
     rc_ts_walk: ["步行", "Walk"],
@@ -184,7 +196,7 @@
     rc_all: ["全部", "All"],
     rc_no_match: ["呢個分類未有 policy", "No policies in this category"],
     rc_hidden_old: ["已隱藏舊格式 policy：", "Hidden old-format policies: "],
-    rc_list_hint: ["撳一下揀、連撳兩下載入；卡右邊 ⇄ 設為曲線對比。", "Click to select, double-click to load; ⇄ on a card sets it as the comparison curve."],
+    rc_list_hint: ["撳一下揀、連撳兩下載入；卡右邊 ⇄ 設為曲線對比，🗑 刪除。", "Click to select, double-click to load; ⇄ on a card sets it as the comparison curve, 🗑 deletes it."],
     rc_cmp_t: ["同揀咗嗰個對比曲線", "Compare the curve with the selected one"],
     rc_fmt_old2: ["舊", "old"],
     rc_ehttp: ['GitHub 回應錯誤', 'GitHub error']
@@ -198,7 +210,8 @@
   var TASKS = ['stand', 'walk', 'walk_ref', 'walk_lib', 'getup_back', 'getup_front'];
   function taskOf(t) { return TASKS.indexOf(t) >= 0 ? t : 'walk'; }
   var LOOP = { id: '', k: 3, min: 330, gens: 10, pat: 3 }, loopTimer = 0, loopChamp = '', IDX = [], CURVES = {}, chartTok = 0, NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/, PATH_RE = /^(stand|walk|walk_ref|walk_lib|getup_back|getup_front)(\/[A-Za-z0-9_-]{1,32})?$/;
-  var timer = 0, branchCache = {}, busy = false;
+  var timer = 0, delTimer = 0, delBusy = false, branchCache = {}, busy = false;
+  var DELETED = {};   // path -> time: hides a just-deleted policy while raw.githubusercontent.com catches up
   function lsGet() { try { return JSON.parse(localStorage.getItem(LSK) || '{}'); } catch (e) { return {}; } }
   function lsSet() {
     try {
@@ -288,7 +301,7 @@
     '.rlc-tools{display:flex;gap:6px;align-items:center;margin:6px 0}.rlc-tools .grow{flex:1}.rlc-list{max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding:1px}',
     '.rlc-card{border:1px solid var(--ln);border-radius:8px;padding:6px 8px;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 8px}.rlc-card:hover{border-color:var(--ac)}.rlc-card.sel{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac);background:rgba(109,40,217,.08)}.rlc-card.isb{border-style:dashed;border-color:#e67e22;box-shadow:inset 0 0 0 1px #e67e22}',
     '.rlc-card .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rlc-card .m{grid-column:1/-1;color:var(--mu);font-size:10.5px}.rlc-q{font-size:11px;font-weight:600;padding:0 7px;border-radius:99px;background:var(--sf);align-self:center}.rlc-q.hi{background:#16a34a;color:#fff}.rlc-q.mid{background:#d97706;color:#fff}.rlc-q.lo{background:#dc2626;color:#fff}',
-    '.rlc-card .cmpb{border:0;background:none;color:var(--mu);cursor:pointer;font-size:13px;padding:0 2px}.rlc-card.isb .cmpb{color:#e67e22}.rlc-selbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:6px 8px;border:1px solid var(--ln);border-radius:8px}.rlc-selbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.rlc-card .cmpb{border:0;background:none;color:var(--mu);cursor:pointer;font-size:13px;padding:0 2px}.rlc-card.isb .cmpb{color:#e67e22}.rlc-del{border:0;background:none;color:var(--mu);cursor:pointer;font-size:13px;padding:0 2px}.rlc-del:hover{color:#dc2626}.rlc-del:disabled{opacity:.4;cursor:default}.rlc-selbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:6px 8px;border:1px solid var(--ln);border-radius:8px}.rlc-selbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '#rlcBox details.rlc-sub{margin:6px 0;border-top:1px solid var(--ln);padding-top:6px}#rlcBox details.rlc-sub>summary{cursor:pointer;color:var(--mu)}',
     '#rlcBox table{border-collapse:collapse;font-size:10px;width:100%}.rlc-loopgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.rlc-loopgrid label{display:flex;flex-direction:column;gap:2px;color:var(--mu);font-size:11px}'
   ].join('\n');
@@ -413,7 +426,8 @@
       '<button type="button" id="rlcListRef" class="rlc-b" data-i18n-title="rc_list_t">↻</button></div>' +
       '<div id="rlcList" class="rlc-list"></div>' +
       '<div id="rlcSelBar" class="rlc-selbar" hidden><b id="rlcSelName"></b><a id="rlcSelRun" href="#" target="_blank" rel="noopener" hidden data-i18n="rc_run"></a>' +
-      '<button type="button" id="rlcLoad" class="rlc-b pri" data-i18n="rc_load" data-i18n-title="rc_load_t"></button></div>' +
+      '<button type="button" id="rlcLoad" class="rlc-b pri" data-i18n="rc_load" data-i18n-title="rc_load_t"></button>' +
+      '<button type="button" id="rlcSelDel" class="rlc-b" data-i18n="rc_del" data-i18n-title="rc_del_t"></button></div>' +
       '<div class="rlc-mu" style="font-size:10.5px" data-i18n="rc_list_hint"></div>' +
       '<select id="rlcSel" hidden></select><select id="rlcSelB" hidden></select>' +
       '<details id="rlcCmp" class="rlc-sub" open><summary data-i18n="rc_cmp"></summary>' +
@@ -441,7 +455,7 @@
   }
   function wire() {
     $('rlcStart').onclick = start; $('rlcStop').onclick = cancel; $('rlcRefresh').onclick = function () { refresh(true); };
-    $('rlcLoad').onclick = function () { loadSelected(); }; $('rlcListRef').onclick = function () { refreshList(); }; $('rlcLoadLatest').onclick = loadLatest;
+    $('rlcLoad').onclick = function () { loadSelected(); }; $('rlcSelDel').onclick = function () { deletePolicy(entryById($('rlcSel').value)); }; $('rlcListRef').onclick = function () { refreshList(); }; $('rlcLoadLatest').onclick = loadLatest;
     $('rlcConnBtn').onclick = function () { var e = $('rlcConnEdit'); e.hidden = !e.hidden; }; $('rlcVerify').onclick = function () { verifyConn(true); };
     Array.prototype.forEach.call(document.querySelectorAll('#rlcBox [data-tab]'), function (b) { b.onclick = function () { showTab(b.getAttribute('data-tab')); }; });
     Array.prototype.forEach.call(document.querySelectorAll('#rlcBox .rlc-task'), function (b) { b.onclick = function () { var s = $('rlcTask'); s.value = b.getAttribute('data-task'); s.dispatchEvent(new Event('change')); }; });
@@ -575,12 +589,14 @@
       var q = quality(e), qb = document.createElement('span'); qb.className = 'rlc-q' + (q == null ? '' : q >= 0.8 ? ' hi' : q >= 0.5 ? ' mid' : ' lo'); qb.textContent = evalTxt(e);
       var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'cmpb'; cb.textContent = '⇄'; cb.title = tt('rc_cmp_t');
       cb.onclick = function (ev) { ev.stopPropagation(); $('rlcSelB').value = e.path === $('rlcSelB').value ? '' : e.path; renderList(); drawChart(); };
-      right.appendChild(qb); right.appendChild(cb);
+      var db = document.createElement('button'); db.type = 'button'; db.className = 'rlc-del'; db.textContent = '🗑'; db.title = tt('rc_del_t');
+      db.onclick = function (ev) { ev.stopPropagation(); deletePolicy(e); };
+      right.appendChild(qb); right.appendChild(cb); right.appendChild(db);
       var meta = document.createElement('span'); meta.className = 'm';
       meta.textContent = [whenTxt(e), e.timesteps != null ? (e.timesteps / 1e6).toFixed(1) + 'M ' + tt('rc_xaxis') : '', e.minutes ? e.minutes + ' min' : '', isNewFmt(e) ? '' : tt('rc_fmt_old')].filter(Boolean).join(' · ');
       c.appendChild(n); c.appendChild(right); c.appendChild(meta);
       c.onclick = function () { selectPath(e.path); }; c.ondblclick = function () { selectPath(e.path); loadEntry(e); };
-      c.onkeydown = function (ev) { if (ev.key === 'Enter') { selectPath(e.path); loadEntry(e); } else if (ev.key === ' ') { ev.preventDefault(); selectPath(e.path); } };
+      c.onkeydown = function (ev) { if (ev.target !== c) return; if (ev.key === 'Enter') { selectPath(e.path); loadEntry(e); } else if (ev.key === ' ') { ev.preventDefault(); selectPath(e.path); } };
       box.appendChild(c);
     });
     if (hid > 0) { var h = document.createElement('div'); h.className = 'rlc-mu'; h.style.cssText = 'font-size:10.5px;padding:2px'; h.textContent = tt('rc_hidden_old') + hid; box.appendChild(h); }
@@ -595,8 +611,11 @@
   async function refreshList(runId, task, quiet) {   // -> the entry of that run (or the newest of `task`), selected in the list
     if (!needRepo()) return null;
     try {
+      Object.keys(DELETED).forEach(function (p) { if (Date.now() - DELETED[p] > 120000) delete DELETED[p]; });
       var j = await fetchJson(RAW + ST.repo + '/policies/index.json');
-      IDX = j && Array.isArray(j.policies) ? j.policies.filter(validEntry) : [];
+      IDX = (j && Array.isArray(j.policies) ? j.policies.filter(validEntry) : []).filter(function (e) {
+        var t = DELETED[e.path]; return !t || Date.now() - t > 120000;   // a just-deleted policy can still be in the raw CDN for a few seconds
+      });
       IDX.sort(function (x, y) { return String(y.finished_at || '').localeCompare(String(x.finished_at || '')); });   // newest first
       if (!j) {   // branch from before named policies existed: policies/<task>/{policy.onnx,meta.json}
         for (var t of ['walk', 'stand']) { var m = await fetchJson(RAW + ST.repo + '/policies/' + t + '/meta.json'); if (m) IDX.push({ id: t, path: t, task: t, name: 'latest', eval_mean_len: m.eval_mean_len, eval_max_len: m.eval_max_len, finished_at: m.finished_at, cfg: m.cfg, timesteps: m.timesteps, minutes: m.minutes, run_url: m.run_url }); }
@@ -682,6 +701,57 @@
   }
   async function loadSelected() { if (!needRepo()) return; var e = entryById($('rlcSel').value); if (!e && !IDX.length) await refreshList(); e = e || entryById($('rlcSel').value); await loadEntry(e); }
 
+  // ---- delete a published policy (delete-policy.yml) ----
+  function dropPolicy(path) {   // remove it locally right away; refreshList keeps hiding it until the raw CDN has the new index
+    DELETED[path] = Date.now();
+    IDX = IDX.filter(function (x) { return x.path !== path; });
+    delete CURVES[path];
+    var a = $('rlcSel'), b = $('rlcSelB');
+    if (a && a.value === path) a.value = '';
+    if (b && b.value === path) b.value = '';
+    if (a) fillSelect(a, false, a.value);
+    if (b) fillSelect(b, true, b.value);
+    renderTable();
+  }
+  async function deletePolicy(e) {
+    if (!e) { stat(tt('rc_pick'), true); return; }
+    if (delBusy) return;
+    if (!needRepo()) return;
+    if (!ST.token) { stat(tt('rc_del_no_token'), true); $('rlcConnEdit').hidden = false; $('rlcToken').focus(); return; }
+    var name = e.name || e.path;
+    if (!window.confirm(tt('rc_del_confirm').replace('{name}', function () { return name; }))) return;
+    delBusy = true;
+    try {
+      var ref = await defaultBranch(ST.repo), t0 = Date.now();
+      await gh('/repos/' + ST.repo + '/actions/workflows/delete-policy.yml/dispatches', { method: 'POST', body: { ref: ref, inputs: { path: e.path, confirm: 'DELETE' } } });
+      stat(tt('rc_del_started'));
+      followDelete(e.path, t0, 0);
+    } catch (x) { delBusy = false; stat(String(x.message || x), true); }
+  }
+  function followDelete(path, t0, n) {
+    clearTimeout(delTimer);
+    delTimer = setTimeout(async function () {
+      try {
+        var l = await (await gh('/repos/' + ST.repo + '/actions/workflows/delete-policy.yml/runs?event=workflow_dispatch&per_page=10')).json();
+        var want = 'delete policy ' + path;
+        var run = (l.workflow_runs || []).filter(function (r) {
+          return (r.display_title || r.name || '') === want && Date.parse(r.created_at) >= t0 - 120000;   // run-name in delete-policy.yml
+        })[0];
+        if (!run || run.status !== 'completed') {
+          if (n >= 75) { delBusy = false; stat(tt('rc_del_timeout'), true); return; }
+          stat(run ? tt('rc_del_running') : tt('rc_del_started'));
+          followDelete(path, t0, n + 1); return;
+        }
+        delBusy = false;
+        if (run.conclusion === 'success') {
+          stat(tt('rc_del_ok'));
+          dropPolicy(path);
+          setTimeout(function () { refreshList(null, null, true); }, 8000);   // sync after the raw CDN has the new index
+        } else stat(tt('rc_del_bad') + (run.conclusion || ''), true);
+      } catch (x) { delBusy = false; stat(String(x.message || x), true); }
+    }, 4000);
+  }
+
   // ---- auto loop (autoloop.yml): start / stop / follow policies/loop/<task>/<id>/state.json ----
   var LOOP_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$/;
   function loopId() { return LOOP.id || taskOf(ST.task) + '-1'; }   // empty = <task>-1, so different tasks never share a loop (same-name runs are serialized by GitHub)
@@ -763,6 +833,6 @@
     writeForm(); writeLoop(); loopHint(); wire(); syncTask(); updateMin(); showTab(ST.tab); updateConn(ST.token ? 'chk' : 'ro'); if (ST.token) verifyConn(false); refreshList(null, null, true);   // the list of already trained policies (public repo: no token needed)
     if (ST.t0 && ST.runId) { $('rlcBox').open = true; showTab('train'); runUI('running', 0); refresh(false); }   // a run was in progress when the page was closed
   }
-  window.RLCLOUD = { buildInputs: buildInputs, PARAMS: PARAMS, state: ST, start: start, refresh: refresh, refreshList: refreshList, loadEntry: loadEntry, loadSelected: loadSelected, drawChart: drawChart, cancel: cancel, init: init, loopStart: loopStart, loopStop: loopStop, loopRefresh: loopRefresh, loopInputs: loopInputs };
+  window.RLCLOUD = { buildInputs: buildInputs, PARAMS: PARAMS, state: ST, start: start, refresh: refresh, refreshList: refreshList, loadEntry: loadEntry, loadSelected: loadSelected, drawChart: drawChart, cancel: cancel, init: init, loopStart: loopStart, loopStop: loopStop, loopRefresh: loopRefresh, loopInputs: loopInputs, deletePolicy: deletePolicy };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

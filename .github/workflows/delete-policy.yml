@@ -1,0 +1,59 @@
+name: delete-policy
+# Delete one trained policy from the `policies` branch, started by the 🗑 button in the web player.
+# The token in the page only needs Actions: Read and write; this workflow uses its own GITHUB_TOKEN
+# (contents: write) to change the branch, so the browser never needs a Contents token.
+run-name: delete policy ${{ inputs.path }}
+on:
+  workflow_dispatch:
+    inputs:
+      path:    {description: 'Policy path from policies/index.json (task/name)', required: true}
+      confirm: {description: 'Type DELETE to confirm', required: true}
+permissions:
+  contents: write
+concurrency:
+  group: delete-policy
+  cancel-in-progress: false
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      POLICY_PATH: ${{ inputs.path }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - name: Validate inputs
+        run: |
+          [ "$CONFIRM" = "DELETE" ] || { echo "::error title=Confirmation missing::set confirm=DELETE"; exit 1; }
+          [[ "$POLICY_PATH" =~ ^(stand|walk|walk_ref|walk_lib|getup_back|getup_front)/[A-Za-z0-9][A-Za-z0-9_-]{0,31}$ ]] || { echo "::error title=Bad path::path must be <task>/<name>"; exit 1; }
+      - uses: actions/checkout@v4
+      - name: Delete from the policies branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # each attempt starts from a fresh clone, so a concurrent autoloop / train run never causes a merge conflict
+          for i in 1 2 3 4; do
+            rm -rf /tmp/pol
+            if ! git ls-remote --exit-code --heads "$URL" policies >/dev/null 2>&1; then
+              echo "::error title=No policies branch::nothing to delete"
+              exit 1
+            fi
+            git clone -q --depth 1 --branch policies "$URL" /tmp/pol
+            python3 rl/delete_policy.py --dest /tmp/pol --path "$POLICY_PATH"
+            git -C /tmp/pol config user.name "github-actions[bot]"
+            git -C /tmp/pol config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C /tmp/pol add -A
+            if git -C /tmp/pol diff --cached --quiet; then
+              echo "nothing to commit: $POLICY_PATH is already gone"
+              exit 0
+            fi
+            git -C /tmp/pol commit -q -m "policy: delete $POLICY_PATH (run $GITHUB_RUN_ID)"
+            if git -C /tmp/pol push -q origin policies; then
+              echo "### Deleted \`$POLICY_PATH\`" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error title=Push failed::the policies branch kept changing; try the delete again"
+          exit 1
