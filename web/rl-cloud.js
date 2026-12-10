@@ -210,8 +210,9 @@
   var TASKS = ['stand', 'walk', 'walk_ref', 'walk_lib', 'getup_back', 'getup_front'];
   function taskOf(t) { return TASKS.indexOf(t) >= 0 ? t : 'walk'; }
   var LOOP = { id: '', k: 3, min: 330, gens: 10, pat: 3 }, loopTimer = 0, loopChamp = '', IDX = [], CURVES = {}, chartTok = 0, NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/, PATH_RE = /^(stand|walk|walk_ref|walk_lib|getup_back|getup_front)(\/[A-Za-z0-9_-]{1,32})?$/;
-  var timer = 0, delTimer = 0, delBusy = false, branchCache = {}, busy = false;
+  var timer = 0, branchCache = {}, busy = false;
   var DELETED = {};   // path -> time: hides a just-deleted policy while raw.githubusercontent.com catches up
+  var deleteJobs = {};   // path -> { t0, attempts, timer, dispatching }: each delete is followed independently
   function lsGet() { try { return JSON.parse(localStorage.getItem(LSK) || '{}'); } catch (e) { return {}; } }
   function lsSet() {
     try {
@@ -589,7 +590,8 @@
       var q = quality(e), qb = document.createElement('span'); qb.className = 'rlc-q' + (q == null ? '' : q >= 0.8 ? ' hi' : q >= 0.5 ? ' mid' : ' lo'); qb.textContent = evalTxt(e);
       var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'cmpb'; cb.textContent = '⇄'; cb.title = tt('rc_cmp_t');
       cb.onclick = function (ev) { ev.stopPropagation(); $('rlcSelB').value = e.path === $('rlcSelB').value ? '' : e.path; renderList(); drawChart(); };
-      var db = document.createElement('button'); db.type = 'button'; db.className = 'rlc-del'; db.textContent = '🗑'; db.title = tt('rc_del_t');
+      var db = document.createElement('button'); db.type = 'button'; db.className = 'rlc-del'; db.textContent = '🗑'; db.setAttribute('data-path', e.path);
+      db.disabled = !!deleteJobs[e.path]; db.title = deleteJobs[e.path] ? tt('rc_del_running') : tt('rc_del_t');
       db.onclick = function (ev) { ev.stopPropagation(); deletePolicy(e); };
       right.appendChild(qb); right.appendChild(cb); right.appendChild(db);
       var meta = document.createElement('span'); meta.className = 'm';
@@ -601,7 +603,7 @@
     });
     if (hid > 0) { var h = document.createElement('div'); h.className = 'rlc-mu'; h.style.cssText = 'font-size:10.5px;padding:2px'; h.textContent = tt('rc_hidden_old') + hid; box.appendChild(h); }
     var cur = entryById(sel), bar = $('rlcSelBar'); bar.hidden = !cur;
-    if (cur) { $('rlcSelName').textContent = (cur.name || cur.path) + ' · ' + cur.task; var ra = $('rlcSelRun'); if (cur.run_url) { ra.href = cur.run_url; ra.hidden = false; } else ra.hidden = true; }
+    if (cur) { $('rlcSelName').textContent = (cur.name || cur.path) + ' · ' + cur.task; var ra = $('rlcSelRun'); if (cur.run_url) { ra.href = cur.run_url; ra.hidden = false; } else ra.hidden = true; var sd = $('rlcSelDel'); if (sd) { sd.disabled = !!deleteJobs[cur.path]; sd.title = deleteJobs[cur.path] ? tt('rc_del_running') : tt('rc_del_t'); } }
   }
   async function loadLatest() {
     readForm(); if (!IDX.length) await refreshList(); var V = visIdx(), t = FLT || ST.task, e = V.filter(function (x) { return x.task === t; })[0] || V[0];
@@ -713,43 +715,78 @@
     if (b) fillSelect(b, true, b.value);
     renderTable();
   }
+  function setDeleteBusy(path, busy) {
+    Array.prototype.forEach.call(document.querySelectorAll('#rlcList .rlc-del'), function (b) {
+      if (b.getAttribute('data-path') === path) { b.disabled = busy; b.title = busy ? tt('rc_del_running') : tt('rc_del_t'); }
+    });
+    var sb = $('rlcSelDel'), cur = entryById($('rlcSel').value);
+    if (sb && cur && cur.path === path) { sb.disabled = busy; sb.title = busy ? tt('rc_del_running') : tt('rc_del_t'); }
+  }
   async function deletePolicy(e) {
     if (!e) { stat(tt('rc_pick'), true); return; }
-    if (delBusy) return;
+    if (deleteJobs[e.path]) { stat(tt('rc_del_running') + ' ' + (e.name || e.path)); return; }   // only the same policy is blocked
     if (!needRepo()) return;
     if (!ST.token) { stat(tt('rc_del_no_token'), true); $('rlcConnEdit').hidden = false; $('rlcToken').focus(); return; }
     var name = e.name || e.path;
     if (!window.confirm(tt('rc_del_confirm').replace('{name}', function () { return name; }))) return;
-    delBusy = true;
+    var job = deleteJobs[e.path] = { t0: Date.now(), attempts: 0, timer: 0, dispatching: true };
+    setDeleteBusy(e.path, true);
     try {
-      var ref = await defaultBranch(ST.repo), t0 = Date.now();
+      var ref = await defaultBranch(ST.repo);
       await gh('/repos/' + ST.repo + '/actions/workflows/delete-policy.yml/dispatches', { method: 'POST', body: { ref: ref, inputs: { path: e.path, confirm: 'DELETE' } } });
-      stat(tt('rc_del_started'));
-      followDelete(e.path, t0, 0);
-    } catch (x) { delBusy = false; stat(String(x.message || x), true); }
+      job.dispatching = false;
+      stat(tt('rc_del_started') + ' ' + name);
+      pollDelete(e.path, name);   // follow this one; another policy can be deleted at the same time
+    } catch (x) {
+      if (deleteJobs[e.path] === job) delete deleteJobs[e.path];
+      setDeleteBusy(e.path, false);
+      stat(String(x.message || x), true);
+    }
   }
-  function followDelete(path, t0, n) {
-    clearTimeout(delTimer);
-    delTimer = setTimeout(async function () {
+  function findDeleteRun(path, t0) {
+    return gh('/repos/' + ST.repo + '/actions/workflows/delete-policy.yml/runs?event=workflow_dispatch&per_page=20').then(function (r) { return r.json(); }).then(function (l) {
+      var want = 'delete policy ' + path;
+      return (l.workflow_runs || []).filter(function (r) {
+        return (r.display_title || '') === want && Date.parse(r.created_at) >= t0 - 120000;   // run-name in delete-policy.yml
+      })[0] || null;
+    });
+  }
+  function pollDelete(path, name) {
+    var job = deleteJobs[path]; if (!job || job.dispatching) return;
+    clearTimeout(job.timer);
+    job.timer = setTimeout(async function () {
+      if (!deleteJobs[path]) return;
+      job.attempts++;
       try {
-        var l = await (await gh('/repos/' + ST.repo + '/actions/workflows/delete-policy.yml/runs?event=workflow_dispatch&per_page=10')).json();
-        var want = 'delete policy ' + path;
-        var run = (l.workflow_runs || []).filter(function (r) {
-          return (r.display_title || r.name || '') === want && Date.parse(r.created_at) >= t0 - 120000;   // run-name in delete-policy.yml
-        })[0];
-        if (!run || run.status !== 'completed') {
-          if (n >= 75) { delBusy = false; stat(tt('rc_del_timeout'), true); return; }
-          stat(run ? tt('rc_del_running') : tt('rc_del_started'));
-          followDelete(path, t0, n + 1); return;
+        // the branch index is the authoritative "is it gone?" signal (and it also works when the run API lags)
+        var j = await fetchJson(RAW + ST.repo + '/policies/index.json');
+        var gone = !!(j && Array.isArray(j.policies) && !j.policies.some(function (p) { return p && p.path === path; }));
+        if (gone) { finishDelete(path, name, true); return; }
+        var run = await findDeleteRun(path, job.t0);
+        if (run && run.status === 'completed') {
+          if (run.conclusion === 'success') finishDelete(path, name, true);   // trust the workflow; dropPolicy hides it until the raw index catches up
+          else finishDelete(path, name, false, run.conclusion);
+          return;
         }
-        delBusy = false;
-        if (run.conclusion === 'success') {
-          stat(tt('rc_del_ok'));
-          dropPolicy(path);
-          setTimeout(function () { refreshList(null, null, true); }, 8000);   // sync after the raw CDN has the new index
-        } else stat(tt('rc_del_bad') + (run.conclusion || ''), true);
-      } catch (x) { delBusy = false; stat(String(x.message || x), true); }
-    }, 4000);
+        if (job.attempts >= 100) { finishDelete(path, name, false, null, true); return; }   // 100 x 3 s = 5 min
+        stat(tt('rc_del_running') + ' ' + name);
+        pollDelete(path, name);
+      } catch (x) {
+        if (job.attempts >= 100) { finishDelete(path, name, false, null, true); return; }
+        pollDelete(path, name);
+      }
+    }, 3000);
+  }
+  function finishDelete(path, name, ok, why, slow) {
+    var job = deleteJobs[path]; if (job) clearTimeout(job.timer);
+    delete deleteJobs[path];
+    setDeleteBusy(path, false);
+    if (ok) {
+      stat(tt('rc_del_ok') + ' ' + name);
+      dropPolicy(path);
+      setTimeout(function () { refreshList(null, null, true); }, 8000);   // sync after the raw CDN has the new index
+    } else if (slow) stat(tt('rc_del_timeout') + ' ' + name, true);
+    else stat(tt('rc_del_bad') + (why || '') + ' ' + name, true);
   }
 
   // ---- auto loop (autoloop.yml): start / stop / follow policies/loop/<task>/<id>/state.json ----
