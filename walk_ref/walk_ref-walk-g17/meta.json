@@ -1,0 +1,214 @@
+{
+ "task": "walk_ref",
+ "seed": 1702,
+ "cfg": {
+  "push_force": 5.058,
+  "push_steps": 3.0,
+  "push_prob": 0.5002,
+  "w_tilt": 4.381,
+  "w_pose": 0.1,
+  "w_smooth": 0.01658,
+  "w_torque": 0.001778,
+  "w_track": 2.036,
+  "w_up": 0.5,
+  "w_stand": 1.0,
+  "w_air": 0.5,
+  "w_step": 0.5,
+  "w_alt": 0.3,
+  "w_res": 0.02,
+  "w_vel": 2.0,
+  "cmd_vx": 0.03,
+  "cmd_vy": 0.02,
+  "cmd_wz": 0.3
+ },
+ "timesteps": 6109444,
+ "eval_max_len": 100,
+ "eval_lens": [
+  100,
+  100,
+  100,
+  100,
+  100,
+  100,
+  100,
+  100,
+  100,
+  100
+ ],
+ "eval_mean_len": 100.0,
+ "eval_final_x": [
+  0.259,
+  0.25,
+  0.254,
+  0.234,
+  0.225,
+  0.222,
+  0.242,
+  0.223,
+  0.326,
+  0.257
+ ],
+ "ctrl_dt": 0.2,
+ "gait_period": 1.0,
+ "default_pose": "zero",
+ "plant": {
+  "version": 2,
+  "move_overlap": 1.05,
+  "max_speed_dps": 300.0,
+  "quantize_deg": 1,
+  "obs_q": "commanded"
+ },
+ "obs_dim": 74,
+ "obs_layout": {
+  "q": [
+   0,
+   20
+  ],
+  "prev_action": [
+   20,
+   40
+  ],
+  "gravity": [
+   40,
+   43
+  ],
+  "command": [
+   43,
+   46
+  ],
+  "phase": [
+   46,
+   48
+  ],
+  "target": [
+   48,
+   68
+  ],
+  "acc": [
+   68,
+   71
+  ],
+  "acc_prev": [
+   71,
+   74
+  ]
+ },
+ "net": "scaled-tanh-v1",
+ "push_warmup_min": 0.0,
+ "act_mask": [
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0
+ ],
+ "act_scale": 0.2,
+ "baseline_mean_len": 100.0,
+ "ckpt_evals": [
+  {
+   "min": 238.0,
+   "steps": 5248124,
+   "ret": 235.5,
+   "falls": 0,
+   "len": 100.0,
+   "tag": "initial"
+  },
+  {
+   "min": 268.3,
+   "steps": 5685172,
+   "ret": 235.7,
+   "falls": 0,
+   "len": 100.0,
+   "tag": "periodic"
+  },
+  {
+   "min": 297.9,
+   "steps": 6109444,
+   "ret": 235.8,
+   "falls": 0,
+   "len": 100.0,
+   "tag": "final"
+  }
+ ],
+ "ckpt_selected": "final",
+ "ckpt_best": {
+  "min": 297.9,
+  "steps": 6109444,
+  "ret": 235.8,
+  "falls": 0,
+  "len": 100.0,
+  "tag": "final"
+ },
+ "push_ramp_min": 0.0,
+ "score": 0.6497,
+ "push_mean": 0.3,
+ "push_f50": 12.0,
+ "tilt_mean": 4.7,
+ "x_mean": 0.251,
+ "loop": "walk",
+ "gen": 17,
+ "push": {
+  "forces": [
+   8.0,
+   12.0,
+   16.0,
+   20.0,
+   26.0
+  ],
+  "steps": 5,
+  "survive": [
+   0.8333333333333334,
+   0.5,
+   0.16666666666666666,
+   0.0,
+   0.0
+  ],
+  "mean": 0.30000000000000004,
+  "f50": 12.0,
+  "disp": [
+   0.10713302729979239,
+   0.1842801811751464,
+   0.20099160957485687,
+   0.24067835866575404,
+   0.26886329966952766
+  ],
+  "stepped": [
+   4.833333333333333,
+   5.0,
+   3.4166666666666665,
+   2.0833333333333335,
+   1.75
+  ]
+ },
+ "clean": {
+  "n": 8,
+  "survive": 1.0,
+  "x_mean": 0.2508835549180923,
+  "x_std": 0.044557650683173126,
+  "y_abs": 0.03662711939499769,
+  "tilt_mean": 4.695792359738294,
+  "tilt_max": 11.883952551049912,
+  "torque": 0.13064914345248446
+ },
+ "name": "walk_ref-walk-g17",
+ "run_id": "48869119843",
+ "run_url": "https://github.com/arthurson/ubtech-alpha2-urdf/actions/runs/48869119843",
+ "minutes": 60,
+ "path": "walk_ref/walk_ref-walk-g17",
+ "finished_at": "2026-12-11T21:30:33Z"
+}
