@@ -21,19 +21,19 @@
     { k: 'push_prob', def: 0.7, min: 0, max: 1, step: 0.05, g: 'push' },
     { k: 'w_tilt', def: 2, min: 0, max: 10, step: 0.5, g: 'rew' },
     { k: 'w_pose', def: 0.1, min: 0, max: 2, step: 0.05, g: 'rew', t: ['stand', 'walk_lib'] },
-    { k: 'w_track', def: 1, min: 0, max: 5, step: 0.1, g: 'rew', t: ['walk', 'walk_ref', 'walk_lib', 'getup_back', 'getup_front'] },
+    { k: 'w_track', def: 1, min: 0, max: 5, step: 0.1, g: 'rew', t: ['walk_ref', 'walk_lib', 'getup_back', 'getup_front'] },
     { k: 'w_up', def: 0.5, min: 0, max: 5, step: 0.1, g: 'rew', t: ['getup_back', 'getup_front'] },
     { k: 'w_stand', def: 1, min: 0, max: 10, step: 0.5, g: 'rew', t: ['getup_back', 'getup_front'] },
     { k: 'w_smooth', def: 0.02, min: 0, max: 1, step: 0.01, g: 'rew' },
     { k: 'w_torque', def: 0.002, min: 0, max: 0.05, step: 0.001, g: 'rew' },
-    { k: 'w_air', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: ['walk'] },
+    { k: 'w_air', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: [] },
     { k: 'w_res', def: 0.02, min: 0, max: 1, step: 0.01, g: 'rew', t: ['walk_lib', 'walk_ref'] },
     { k: 'w_vel', def: 2, min: 0, max: 5, step: 0.1, g: 'rew', t: ['walk_lib'] },
-    { k: 'w_alt', def: 0.3, min: 0, max: 3, step: 0.1, g: 'rew', t: ['walk', 'walk_lib'] },
-    { k: 'w_step', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: ['stand', 'walk', 'walk_lib'] },
-    { k: 'cmd_vx', def: 0.03, min: 0, max: 0.3, step: 0.01, g: 'cmd', t: ['walk'] },
-    { k: 'cmd_vy', def: 0.02, min: 0, max: 0.2, step: 0.01, g: 'cmd', t: ['walk'] },
-    { k: 'cmd_wz', def: 0.3, min: 0, max: 2, step: 0.05, g: 'cmd', t: ['walk'] }
+    { k: 'w_alt', def: 0.3, min: 0, max: 3, step: 0.1, g: 'rew', t: ['walk_lib'] },
+    { k: 'w_step', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: ['stand', 'walk_lib'] },
+    { k: 'cmd_vx', def: 0.03, min: 0, max: 0.3, step: 0.01, g: 'cmd', t: [] },
+    { k: 'cmd_vy', def: 0.02, min: 0, max: 0.2, step: 0.01, g: 'cmd', t: [] },
+    { k: 'cmd_wz', def: 0.3, min: 0, max: 2, step: 0.05, g: 'cmd', t: [] }
   ];
   var TXT = {
     rc_title: ['☁ GitHub 雲端訓練', '☁ GitHub cloud training'],
@@ -211,9 +211,9 @@
   function $(id) { return document.getElementById(id); }
 
   // ---- state (persisted in localStorage when available) ----
-  var ST = { repo: '', token: '', remember: false, tab: 'train', auto: true, min0: 0, task: 'walk', name: '', minutes: 330, resume: true, seed: 0, ctrl_dt: '0.2', params: {}, runId: 0, t0: 0, task0: 'walk' };
-  var TASKS = ['stand', 'walk', 'walk_ref', 'walk_lib', 'getup_back', 'getup_front'];
-  function taskOf(t) { return TASKS.indexOf(t) >= 0 ? t : 'walk'; }
+  var ST = { repo: '', token: '', remember: false, tab: 'train', auto: true, min0: 0, task: 'walk_lib', name: '', minutes: 330, resume: true, seed: 0, ctrl_dt: '0.2', params: {}, runId: 0, t0: 0, task0: 'walk_lib' };
+  var TASKS = ['stand', 'walk_ref', 'walk_lib', 'getup_back', 'getup_front'];   // what can be TRAINED; the velocity walk from scratch ('walk') was removed (policies of it are still listed / playable / deletable)
+  function taskOf(t) { return TASKS.indexOf(t) >= 0 ? t : 'walk_lib'; }
   var LOOP = { id: '', k: 3, min: 330, gens: 10, pat: 3 }, loopTimer = 0, loopChamp = '', IDX = [], CURVES = {}, chartTok = 0, NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/, PATH_RE = /^(stand|walk|walk_ref|walk_lib|getup_back|getup_front)(\/[A-Za-z0-9_-]{1,32})?$/;
   var timer = 0, branchCache = {}, busy = false;
   var DELETED = {};   // path -> time: hides a just-deleted policy while raw.githubusercontent.com catches up
@@ -271,7 +271,7 @@
   }
 
   // ---- UI ----
-  var TASK_ORDER_UI = ['walk', 'walk_lib', 'stand', 'walk_ref', 'getup_back', 'getup_front'];
+  var TASK_ORDER_UI = ['walk_lib', 'stand', 'walk_ref', 'getup_back', 'getup_front'];
   var TASK_ICON = { stand: '🧍', walk: '🚶', walk_ref: '👣', walk_lib: '🧭', getup_back: '🛌', getup_front: '🤸' };
   var PRESETS = [[30, 'rc_pre_test'], [120, 'rc_pre_mid'], [330, 'rc_pre_full']];
   var FLT = '';   // policy list filter (task or '')
