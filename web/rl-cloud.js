@@ -29,6 +29,7 @@
     { k: 'w_air', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: [] },
     { k: 'w_res', def: 0.02, min: 0, max: 1, step: 0.01, g: 'rew', t: ['walk_lib', 'walk_ref'] },
     { k: 'w_vel', def: 2, min: 0, max: 5, step: 0.1, g: 'rew', t: ['walk_lib'] },
+    { k: 'w_cap', def: 1, min: 0, max: 5, step: 0.1, g: 'rew', t: ['walk_lib'] },
     { k: 'w_alt', def: 0.3, min: 0, max: 3, step: 0.1, g: 'rew', t: ['walk_lib'] },
     { k: 'w_step', def: 0.5, min: 0, max: 3, step: 0.1, g: 'rew', t: ['stand', 'walk_lib'] },
     { k: 'cmd_vx', def: 0.03, min: 0, max: 0.3, step: 0.01, g: 'cmd', t: [] },

@@ -74,4 +74,24 @@ env.cmd_fixed = (n[0], 0, 0); env.reset(seed=3)
 for _ in range(60): env.step(np.zeros(20))
 assert 0.6 * n[0] < env.vema[0] < 1.5 * n[0] and abs(env.vema[2]) < 0.1, env.vema
 print('smoothed velocity reward ok (vema vx %.4f, nominal %.4f)' % (env.vema[0], n[0]))
+
+# --- speed limit (w_cap): every entry knows the open-loop speed of its official action; the zero-residual reference is inside the limit, a faster body is penalised
+assert all(e['v_ref'] > 0 for e in ents[1:]), [(e['name'], e['v_ref']) for e in ents[1:]]
+tl = [e for e in ents if e and e['name'] == 'turnl'][0]; assert 0.3 < tl['v_ref'] < 0.6, tl['v_ref']   # official turn left ~0.43 rad/s
+tr = [e for e in ents if e and e['name'] == 'turnr'][0]; assert 0.1 < tr['v_ref'] < 0.25, tr['v_ref']   # official turn right ~0.16 rad/s (NOT the symmetric nominal 0.29)
+def ret(wcap, scale=1.0, k=40):
+    nom0 = env.nominal.copy(); vr = [e['v_ref'] if e else 0 for e in env.lib]
+    try:
+        env.nominal = nom0 * scale
+        for e in env.lib[1:]: e['v_ref'] *= scale
+        E.CFG['w_cap'] = wcap; env.cmd_fixed = (n[0], 0, 0); env.reset(seed=4); out = [env.step(np.zeros(20))[1] for _ in range(k)]
+    finally:
+        env.nominal = nom0; E.CFG['w_cap'] = E._DEF['w_cap']
+        for e, v in zip(env.lib, vr):
+            if e: e['v_ref'] = v
+    return float(np.sum(out))
+assert abs(ret(5.0) - ret(0.0)) < 0.3, 'the official reference stays (almost) inside the limit'
+assert ret(5.0, 0.1) < ret(0.0, 0.1) - 1.0, 'a body faster than the (here 10x lower) limit is penalised'
+import evaluate as EV; assert EV.FORCES == [6, 8, 10, 12, 14]
+print('speed limit (w_cap) + realistic push forces ok')
 print('ALL WALK_LIB TESTS PASSED')

@@ -16,7 +16,8 @@ import alpha2_env as E
 from scoring import score, f50
 
 DIRS = [(1, 0), (-1, 0), (0, 1), (0, -1)]
-FORCES = [8, 12, 16, 20, 26]
+FORCES = [6, 8, 10, 12, 14]   # N, 5 physics steps.  Was [8, 12, 16, 20, 26]: 16 / 20 / 26 N were 0 % for EVERY policy (the zero-residual reference and all trained ones), so 3 of 5 points of the push score could not change.
+                               # Scores from before this change are not comparable (the auto loop re-evaluates its baseline with the same forces).
 _G = {}
 
 
@@ -85,7 +86,7 @@ def _episode_seq(seed):
     """walk_lib: the command sequence E.LIB_SEQ, one entry per 8 s (every segment is an entry switch, the case the single-command run never tests).  Per segment: speed along the commanded
     direction / nominal speed (heading frame at the segment start); a fall ends the episode, the missed segments count 0."""
     env = _env(seed); nm = env.nominal; env.cmd_seq = [E.lib_cmd(E.LIB_NAMES.index(n), nm) for n in E.LIB_SEQ]; nseg = len(E.LIB_SEQ); env.EP = nseg * E.LIB_CMD_EVERY
-    o, _ = env.reset(seed=seed); P = []; fell = False
+    o, _ = env.reset(seed=seed); P = []; fell = False; rt = []
     def pose():
         R = env.d.xmat[1].reshape(3, 3); return env.d.qpos[0], env.d.qpos[1], float(np.arctan2(R[1, 0], R[0, 0]))
     for t in range(env.EP):
@@ -96,11 +97,12 @@ def _episode_seq(seed):
         if tr: break
     steps = t + 1; P.append(pose()); yaw = np.unwrap([p[2] for p in P]); acc = []; Ts = E.LIB_CMD_EVERY * E.CTRL_DT
     for i, name in enumerate(E.LIB_SEQ):
-        if (i + 1) * E.LIB_CMD_EVERY > steps - (1 if fell else 0) or name == 'stand': acc.append(None if name == 'stand' else 0.0); continue   # not reached = 0; stand has no speed target
+        if (i + 1) * E.LIB_CMD_EVERY > steps - (1 if fell else 0) or name == 'stand': acc.append(None if name == 'stand' else 0.0); rt.append(None); continue   # not reached = 0; stand has no speed target
         dx, dy = P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]; c, s = np.cos(yaw[i]), np.sin(yaw[i]); fwd, lat, w = (c * dx + s * dy) / Ts, (-s * dx + c * dy) / Ts, (yaw[i + 1] - yaw[i]) / Ts
-        ratio = {'fwd': fwd / nm[0], 'back': -fwd / nm[0], 'left': lat / nm[1], 'right': -lat / nm[1], 'turnl': w / nm[2], 'turnr': -w / nm[2]}[name]
-        acc.append(float(1.0 - min(1.0, abs(ratio - 1.0))))   # 1 = nominal speed, 0 = standing still / twice as fast / the wrong way
-    return dict(fell=fell, steps=steps, total=env.EP, seg=acc)
+        vr = env.lib[E.LIB_NAMES.index(name)]['v_ref']   # speed of the official action of this entry (NOT the symmetric nominal command: turn right is 0.16 rad/s officially, nominal 0.29)
+        ratio = {'fwd': fwd / vr, 'back': -fwd / vr, 'left': lat / vr, 'right': -lat / vr, 'turnl': w / vr, 'turnr': -w / vr}[name]
+        rt.append(float(ratio)); acc.append(float(1.0 - min(1.0, abs(ratio - 1.0))))   # 1 = nominal speed, 0 = standing still / twice as fast / the wrong way
+    return dict(fell=fell, steps=steps, total=env.EP, seg=acc, ratio=rt)
 
 
 def evaluate(model, task, ref, seeds=8, push_seeds=3, forces=FORCES, push_steps=5, workers=None, seq_seeds=6):
@@ -130,7 +132,8 @@ def evaluate(model, task, ref, seeds=8, push_seeds=3, forces=FORCES, push_steps=
     out = dict(task=task, clean=clean, push=push)
     if S:
         mv = [i for i, n in enumerate(E.LIB_SEQ) if n != 'stand']; seg = [float(np.mean([s['seg'][i] for s in S])) for i in mv]
-        out['seq'] = dict(n=len(S), segments=[E.LIB_SEQ[i] for i in mv], seg_speed=seg, speed=float(np.mean(seg)), survive_full=float(np.mean([not s['fell'] for s in S])),
+        rat = [float(np.mean([s['ratio'][i] for s in S if s['ratio'][i] is not None] or [0.0])) for i in mv]   # speed / official action per segment (1 = the official speed; > 1.4 = over the speed limit of w_cap)
+        out['seq'] = dict(n=len(S), segments=[E.LIB_SEQ[i] for i in mv], seg_speed=seg, seg_ratio=rat, speed=float(np.mean(seg)), survive_full=float(np.mean([not s['fell'] for s in S])),
                           survive_frac=float(np.mean([s['steps'] / s['total'] for s in S])))
     return out
 
@@ -154,7 +157,7 @@ if __name__ == '__main__':
     json.dump(m, open(a.out, 'w'), indent=1)
     c, p = m['clean'], m['push']
     if 'z_final' in c: print(f"[eval] score {m['score']:.3f} | get-up success {c['survive']:.2f} stand time {c['stand_time']} s final tilt {c['tilt_mean']:.1f} deg z {c['z_final']:.3f} | after-standing push {p['steps']}x0.02s survive {['%.0f%%' % (100 * v) for v in p['survive']]} @ {p['forces']} N | {m['seconds']}s", flush=True); sys.exit(0)
-    if 'seq' in m: q = m['seq']; print(f"[eval] command sequence {'>'.join(E.LIB_SEQ)}: whole sequence survived {100 * q['survive_full']:.0f}% ({100 * q['survive_frac']:.0f}% of the steps), speed accuracy {q['speed']:.2f} per segment {dict(zip(q['segments'], [round(v, 2) for v in q['seg_speed']]))}")
+    if 'seq' in m: q = m['seq']; print(f"[eval] command sequence {'>'.join(E.LIB_SEQ)}: whole sequence survived {100 * q['survive_full']:.0f}% ({100 * q['survive_frac']:.0f}% of the steps), speed accuracy {q['speed']:.2f} per segment {dict(zip(q['segments'], [round(v, 2) for v in q['seg_speed']]))}, speed / official action {dict(zip(q['segments'], [round(v, 2) for v in q.get('seg_ratio', [])]))}")
     if 'beats_baseline' in m: print(f"[eval] zero-residual baseline {m['baseline_score']:.3f}: this policy {'BEATS' if m['beats_baseline'] else 'does NOT beat'} it")
     print(f"[eval] score {m['score']:.3f} | clean survive {c['survive']:.2f} x {c['x_mean']:.3f} m |y| {c['y_abs']:.3f} tilt {c['tilt_mean']:.1f}/{c['tilt_max']:.0f} deg torque {c['torque']:.3f}"
           f" | push {p['steps']}x0.02s survive {['%.0f%%' % (100 * v) for v in p['survive']]} @ {p['forces']} N, f50 {p['f50']:.1f} N | moved {['%.2f' % v for v in p.get('disp', [])]} m, stepping steps {['%.1f' % v for v in p.get('stepped', [])]} | {m['seconds']}s", flush=True)
