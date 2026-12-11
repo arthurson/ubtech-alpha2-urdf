@@ -134,7 +134,7 @@ class Alpha2Env(gym.Env):
         self.observation_space = spaces.Box(-np.inf, np.inf, (OBS_DIM,), np.float32); self.action_space = spaces.Box(-1, 1, (20,), np.float32)
         self.rng = np.random.default_rng(seed); self.prev = np.zeros(20); self.cmd = np.zeros(3); self.cmd_fixed = None; self.t = 0; self.lat = 0; self.since_push = 10 ** 6; self.single = 0.0
         self.cur = np.zeros(20); self.sp = np.zeros(20); self.zero_off = np.zeros(20)     # commanded pose (whole servo deg), servo set-point (rad), servo zero error (rad)
-        self.contact = (True, True); self.last_side = None; self.acc = np.array([0, 0, -1.0]); self.acc_prev = self.acc.copy(); self.g_obs = self.acc.copy(); self.mount = np.eye(3); self.acc_bias = np.zeros(3); self.acc_sigma = 0.0
+        self.pp = None; self.contact = (True, True); self.last_side = None; self.acc = np.array([0, 0, -1.0]); self.acc_prev = self.acc.copy(); self.g_obs = self.acc.copy(); self.mount = np.eye(3); self.acc_bias = np.zeros(3); self.acc_sigma = 0.0
 
     # ---- hooks of the tasks ----
     def target(self, t): return self.q0                 # base target the action is a residual around
@@ -190,10 +190,13 @@ class Alpha2Env(gym.Env):
     def _latency(self):   # physics steps by which a new command arrives late (serial + scheduling): per-episode base + per-step jitter
         return int(np.clip(self.lat + self.rng.integers(-5, 6), 0, 30)) if self.randomize else self.lat
 
-    def set_cfg(self, **kw):   # change reward / push parameters of this process (train.py: no pushes during the warm-up); values are clamped like the environment variables
+    def set_cfg(self, **kw):   # change reward / push parameters (train.py: push warm-up + ramp); values are clamped like the environment variables.
+        # push_prob is per ENVIRONMENT (None = back to CFG): the evaluation environment of train.py lives in the same process as a DummyVecEnv and must keep the final push_prob
+        out = {}
         for k, v in kw.items():
-            if k in _LIM: lo, hi = _LIM[k]; CFG[k] = float(min(max(v, lo), hi))
-        return {k: CFG[k] for k in kw}
+            if k == 'push_prob': self.pp = None if v is None else float(min(max(v, 0.0), 1.0)); out[k] = CFG[k] if self.pp is None else self.pp
+            elif k in _LIM: lo, hi = _LIM[k]; CFG[k] = float(min(max(v, lo), hi)); out[k] = CFG[k]
+        return out
     def _obs(self):
         return np.concatenate([np.radians(self.cur) - self.q0, self.prev, self.g_obs, self.command(), self.phase(), self.target(self.t) - self.q0, self.acc, self.acc_prev]).astype(np.float32)
 
@@ -209,7 +212,7 @@ class Alpha2Env(gym.Env):
         return self._obs(), {}
 
     def _maybe_push(self):   # random horizontal push on the body: every 2 s with probability push_prob, push_force N held push_steps * 0.02 s
-        if self.push and self.t % PUSH_EVERY == PUSH_EVERY // 2 and self.rng.random() < CFG['push_prob']:
+        if self.push and self.t % PUSH_EVERY == PUSH_EVERY // 2 and self.rng.random() < (CFG['push_prob'] if self.pp is None else self.pp):
             self.pvec = self.rng.uniform(-1, 1, 2) * CFG['push_force']; self.pleft = CFG['push_steps'] * 0.02; self.since_push = 0
 
     def _sim(self, cmd):
