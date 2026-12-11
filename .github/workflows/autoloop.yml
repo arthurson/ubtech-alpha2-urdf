@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       loop_id:         {description: 'Loop name (letters, digits, - _ ; max 20). Empty = <task>-1 (walk-1, getup_back-1, ...). A new name starts a new loop, an existing one continues from its state. Runs with the SAME name are serialized (one at a time); use different names to train several policies at the same time', default: ''}
-      task:            {description: 'What to train (only used when the loop is created)', type: choice, options: [walk, walk_lib, walk_ref, stand, getup_back, getup_front], default: 'walk'}
+      task:            {description: 'What to train (only used when the loop is created)', type: choice, options: [walk_lib, walk_ref, stand, getup_back, getup_front], default: 'walk_lib'}
       candidates:      {description: 'Candidates trained in parallel per generation, 1-6 (only used when the loop is created)', default: '3'}
       minutes:         {description: 'Training minutes per candidate per generation, 1-330 (a GitHub job is limited to 360 min including setup and evaluation; only used when the loop is created)', default: '330'}
       max_generations: {description: 'Stop after this many generations, 1-100 (only used when the loop is created)', default: '10'}
@@ -48,7 +48,7 @@ jobs:
       - name: Validate inputs
         run: |
           [[ "$LOOP_ID" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$ ]] || { echo "loop_id: letters/digits/-/_, max 20"; exit 1; }
-          case "$IN_TASK" in stand|walk|walk_ref|walk_lib|getup_back|getup_front) ;; *) echo "task must be stand, walk, walk_ref, walk_lib, getup_back or getup_front"; exit 1;; esac
+          case "$IN_TASK" in stand|walk_ref|walk_lib|getup_back|getup_front) ;; *) echo "task must be stand, walk_ref, walk_lib, getup_back or getup_front (task=walk was removed)"; exit 1;; esac
           case "$IN_RESTART" in true|false|'') ;; *) echo "restart must be true or false"; exit 1;; esac
           for v in IN_K IN_MINUTES IN_MAXGENS IN_PATIENCE IN_SEED; do [[ "${!v}" =~ ^[0-9]+$ ]] || { echo "$v must be a non-negative integer"; exit 1; }; done
       - uses: actions/checkout@v4
@@ -187,10 +187,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           # shell variables do NOT survive from the previous step: pass the task through env explicitly, otherwise every
-          # chained run falls back to task=walk and all loops with the same loop_id share one concurrency group
+          # chained run falls back to the default task and all loops with the same loop_id share one concurrency group
           TASK_OUT: ${{ needs.plan.outputs.task }}
         run: |
-          [ -n "$TASK_OUT" ] || { echo "::error title=Missing task::needs.plan.outputs.task is empty; refusing to start a run that would fall back to walk."; exit 1; }
+          [ -n "$TASK_OUT" ] || { echo "::error title=Missing task::needs.plan.outputs.task is empty; refusing to start a run that would fall back to the default task."; exit 1; }
           for i in 1 2 3; do
             gh workflow run autoloop.yml --ref "$GITHUB_REF_NAME" -f loop_id="$LOOP_ID" -f task="$TASK_OUT" -f auto_next=true && { echo "Next generation of '$LOOP_ID' ($TASK_OUT) started." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
             sleep 10

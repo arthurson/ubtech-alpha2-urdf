@@ -78,7 +78,7 @@ def export_onnx(model, path, nobs=OBS_DIM, scale=0.3, mask=None):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--minutes', type=float, default=20); ap.add_argument('--push-warmup', type=float, default=-1.0, help='minutes without pushes at the start of a NEW training (default: 30 for walk_lib / walk_ref, else 0)'); ap.add_argument('--push-ramp', type=float, default=-1.0, help='minutes over which push_prob then grows linearly to its final value (default: 60 for walk_lib / walk_ref, else 0)'); ap.add_argument('--eval-every', type=float, default=-1.0, help='minutes between checkpoint evaluations; the best checkpoint is exported (default: 30 for walk_lib / walk_ref, else 0 = off)'); ap.add_argument('--eval-eps', type=int, default=24); ap.add_argument('--out', default='rl/out')
-    ap.add_argument('--task', default='stand', choices=list(TASKS)); ap.add_argument('--ref', default=None, help='reference json (default: rl/ref/ of the task)')
+    ap.add_argument('--task', default='stand', choices=[t for t in TASKS if t != 'walk'], help='the velocity walk from scratch (task walk) was removed: 4 trainings, all scored 0 - use walk_lib'); ap.add_argument('--ref', default=None, help='reference json (default: rl/ref/ of the task)')
     ap.add_argument('--resume', default=''); ap.add_argument('--envs', type=int, default=os.cpu_count() or 2); ap.add_argument('--seed', type=int, default=0)
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True); torch.set_num_threads(1); print('env cfg:', CFG, flush=True)
     if a.task in REF_DEFAULT and not a.ref: a.ref = os.path.join(E.PKG, 'rl', 'ref', REF_DEFAULT[a.task])

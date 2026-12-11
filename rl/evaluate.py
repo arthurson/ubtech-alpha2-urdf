@@ -138,7 +138,8 @@ def evaluate(model, task, ref, seeds=8, push_seeds=3, forces=FORCES, push_steps=
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--model'); ap.add_argument('--baseline', action='store_true', help='zero action instead of a model')
-    ap.add_argument('--task', default='walk', choices=list(E.TASKS)); ap.add_argument('--ref', default=None, help='reference json (default: rl/ref/ of the task)')
+    ap.add_argument('--task', default='walk_lib', choices=list(E.TASKS));   # 'walk' stays evaluable (old policies)
+    ap.add_argument('--ref', default=None, help='reference json (default: rl/ref/ of the task)')
     ap.add_argument('--out', required=True); ap.add_argument('--base-json', help='baseline eval json (for the score); default constants')
     ap.add_argument('--seeds', type=int, default=8); ap.add_argument('--push-seeds', type=int, default=3); ap.add_argument('--push-steps', type=int, default=5)
     ap.add_argument('--forces', default=','.join(map(str, FORCES))); ap.add_argument('--workers', type=int, default=None)
