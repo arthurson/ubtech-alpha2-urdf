@@ -1,0 +1,169 @@
+{
+ "task": "getup_front",
+ "seed": 802,
+ "cfg": {
+  "push_force": 6.318,
+  "push_steps": 5.0,
+  "push_prob": 0.7,
+  "w_tilt": 2.0,
+  "w_pose": 0.1,
+  "w_smooth": 0.02,
+  "w_torque": 0.002,
+  "w_track": 1.208,
+  "w_up": 0.2246,
+  "w_stand": 0.6721,
+  "w_air": 0.5,
+  "w_step": 0.5,
+  "w_alt": 0.3,
+  "w_res": 0.02,
+  "w_vel": 2.0,
+  "cmd_vx": 0.03,
+  "cmd_vy": 0.02,
+  "cmd_wz": 0.3
+ },
+ "timesteps": 1328612,
+ "eval_max_len": 73,
+ "eval_lens": [
+  73,
+  73,
+  73,
+  73,
+  73,
+  73,
+  73,
+  73,
+  73,
+  73
+ ],
+ "eval_mean_len": 73.0,
+ "eval_final_x": [
+  -0.162,
+  -0.232,
+  -0.151,
+  -0.217,
+  -0.235,
+  -0.186,
+  -0.203,
+  -0.2,
+  0.09,
+  0.054
+ ],
+ "ctrl_dt": 0.2,
+ "gait_period": 1.0,
+ "default_pose": "zero",
+ "plant": {
+  "version": 2,
+  "move_overlap": 1.05,
+  "max_speed_dps": 300.0,
+  "quantize_deg": 1,
+  "obs_q": "commanded"
+ },
+ "obs_dim": 74,
+ "obs_layout": {
+  "q": [
+   0,
+   20
+  ],
+  "prev_action": [
+   20,
+   40
+  ],
+  "gravity": [
+   40,
+   43
+  ],
+  "command": [
+   43,
+   46
+  ],
+  "phase": [
+   46,
+   48
+  ],
+  "target": [
+   48,
+   68
+  ],
+  "acc": [
+   68,
+   71
+  ],
+  "acc_prev": [
+   71,
+   74
+  ]
+ },
+ "net": "scaled-tanh-v1",
+ "push_warmup_min": 0.0,
+ "act_mask": [
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0
+ ],
+ "act_scale": 0.2,
+ "success": 0.8,
+ "baseline_success": 0.7,
+ "ref_source": "actions/FrontStand.ubx",
+ "warning": "reference = official FrontStand, which README records as falling on the real robot: simulator success does not by itself prove it on the robot",
+ "score": 0.8075,
+ "push_mean": 0.383,
+ "push_f50": 12.0,
+ "tilt_mean": 6.72,
+ "x_mean": 0.0,
+ "loop": "walk",
+ "gen": 8,
+ "push": {
+  "forces": [
+   8.0,
+   12.0,
+   16.0,
+   20.0,
+   26.0
+  ],
+  "steps": 5,
+  "survive": [
+   0.9166666666666666,
+   0.5,
+   0.25,
+   0.16666666666666666,
+   0.08333333333333333
+  ],
+  "mean": 0.3833333333333333,
+  "f50": 12.0
+ },
+ "clean": {
+  "n": 8,
+  "survive": 1.0,
+  "x_mean": 0.0,
+  "x_std": 0.0,
+  "y_abs": 0.0,
+  "tilt_mean": 6.718059499799844,
+  "tilt_max": 10.447471070004632,
+  "torque": 0.14260118317956183,
+  "z_final": 0.21392707588085563,
+  "stand_time": 11.0
+ },
+ "name": "getup_front-walk-g8",
+ "run_id": "48779794455",
+ "run_url": "https://github.com/arthurson/ubtech-alpha2-urdf/actions/runs/48779794455",
+ "minutes": 60,
+ "path": "getup_front/getup_front-walk-g8",
+ "finished_at": "2026-12-11T13:11:47Z"
+}
