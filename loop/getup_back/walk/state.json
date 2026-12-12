@@ -8,7 +8,7 @@
  "patience_max": 3,
  "patience": 3,
  "seed": 0,
- "gen": 16,
+ "gen": 17,
  "sigma": 0.35,
  "stopped": false,
  "reason": "",
@@ -34,7 +34,7 @@
    "cmd_vy": 0.02,
    "cmd_wz": 0.3
   },
-  "score": 0.8617258195423207,
+  "score": 0.8859745334812705,
   "eval": {
    "task": "getup_back",
    "clean": {
@@ -43,10 +43,10 @@
     "x_mean": 0.0,
     "x_std": 0.0,
     "y_abs": 0.0,
-    "tilt_mean": 7.44676241191126,
-    "tilt_max": 9.972650037241385,
-    "torque": 0.24541088034305797,
-    "z_final": 0.21104517747243123,
+    "tilt_mean": 8.122919866856622,
+    "tilt_max": 11.466533158867614,
+    "torque": 0.23065981087559456,
+    "z_final": 0.21208888134463516,
     "stand_time": 7.4
    },
    "push": {
@@ -59,23 +59,23 @@
     ],
     "steps": 5,
     "survive": [
+     1.0,
      0.8333333333333334,
-     0.6666666666666666,
-     0.5,
+     0.5833333333333334,
      0.4166666666666667,
      0.4166666666666667
     ],
-    "mean": 0.5666666666666667,
-    "f50": 10.0
+    "mean": 0.65,
+    "f50": 11.0
    },
-   "score": 0.8617258195423207,
-   "seconds": 14.5
+   "score": 0.8859745334812705,
+   "seconds": 15.3
   },
-  "gen": 15,
+  "gen": 16,
   "cand": 0,
-  "id": "g15c0",
-  "timesteps": 1170620,
-  "name": "getup_back-walk-g15"
+  "id": "g16c0",
+  "timesteps": 2190568,
+  "name": "getup_back-walk-g16"
  },
  "baseline": {
   "task": "getup_back",
@@ -1559,8 +1559,113 @@
    "timesteps": 799260,
    "accepted": false,
    "failed": false
+  },
+  {
+   "gen": 16,
+   "id": "g16c0",
+   "cand": 0,
+   "cfg": {
+    "push_force": 6.318,
+    "push_steps": 5.0,
+    "push_prob": 0.7,
+    "w_tilt": 2.0,
+    "w_pose": 0.1,
+    "w_smooth": 0.02,
+    "w_torque": 0.002,
+    "w_track": 1.199,
+    "w_up": 0.2246,
+    "w_stand": 0.6721,
+    "w_air": 0.5,
+    "w_step": 0.5,
+    "w_alt": 0.3,
+    "w_res": 0.02,
+    "w_vel": 2.0,
+    "w_cap": 1.0,
+    "cmd_vx": 0.03,
+    "cmd_vy": 0.02,
+    "cmd_wz": 0.3
+   },
+   "score": 0.8859745334812705,
+   "push_mean": 0.65,
+   "f50": 11.0,
+   "tilt_mean": 8.122919866856622,
+   "x_mean": 0.0,
+   "survive": 1.0,
+   "timesteps": 2190568,
+   "accepted": true,
+   "failed": false
+  },
+  {
+   "gen": 16,
+   "id": "g16c1",
+   "cand": 1,
+   "cfg": {
+    "push_force": 6.318,
+    "push_steps": 5.0,
+    "push_prob": 0.7,
+    "w_tilt": 2.0,
+    "w_pose": 0.1,
+    "w_smooth": 0.02,
+    "w_torque": 0.002,
+    "w_track": 1.199,
+    "w_up": 0.2246,
+    "w_stand": 0.8065,
+    "w_air": 0.5,
+    "w_step": 0.5,
+    "w_alt": 0.3,
+    "w_res": 0.02,
+    "w_vel": 2.0,
+    "w_cap": 1.0,
+    "cmd_vx": 0.03,
+    "cmd_vy": 0.02,
+    "cmd_wz": 0.3
+   },
+   "score": 0.8528246426684752,
+   "push_mean": 0.5333333333333333,
+   "f50": 11.0,
+   "tilt_mean": 6.457821598372348,
+   "x_mean": 0.0,
+   "survive": 1.0,
+   "timesteps": 2174372,
+   "accepted": false,
+   "failed": false
+  },
+  {
+   "gen": 16,
+   "id": "g16c2",
+   "cand": 2,
+   "cfg": {
+    "push_force": 7.149,
+    "push_steps": 4.0,
+    "push_prob": 0.7724,
+    "w_tilt": 2.0,
+    "w_pose": 0.1,
+    "w_smooth": 0.0214,
+    "w_torque": 0.002,
+    "w_track": 1.199,
+    "w_up": 0.2133,
+    "w_stand": 0.6721,
+    "w_air": 0.5,
+    "w_step": 0.5,
+    "w_alt": 0.3,
+    "w_res": 0.02,
+    "w_vel": 2.0,
+    "w_cap": 1.0,
+    "cmd_vx": 0.03,
+    "cmd_vy": 0.02,
+    "cmd_wz": 0.3
+   },
+   "score": 0.8376748134720919,
+   "push_mean": 0.4833333333333333,
+   "f50": 9.0,
+   "tilt_mean": 6.592667875117243,
+   "x_mean": 0.0,
+   "survive": 1.0,
+   "timesteps": 1920028,
+   "accepted": false,
+   "failed": false
   }
  ],
  "created": "2026-12-03T02:06:10Z",
- "updated": "2026-12-12T00:25:40Z"
+ "updated": "2026-12-12T01:27:35Z"
 }
