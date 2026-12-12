@@ -1,0 +1,169 @@
+{
+ "task": "getup_back",
+ "seed": 1500,
+ "cfg": {
+  "push_force": 6.318,
+  "push_steps": 5.0,
+  "push_prob": 0.7,
+  "w_tilt": 2.0,
+  "w_pose": 0.1,
+  "w_smooth": 0.02,
+  "w_torque": 0.002,
+  "w_track": 1.199,
+  "w_up": 0.2246,
+  "w_stand": 0.6721,
+  "w_air": 0.5,
+  "w_step": 0.5,
+  "w_alt": 0.3,
+  "w_res": 0.02,
+  "w_vel": 2.0,
+  "w_cap": 1.0,
+  "cmd_vx": 0.03,
+  "cmd_vy": 0.02,
+  "cmd_wz": 0.3
+ },
+ "timesteps": 1170620,
+ "eval_max_len": 56,
+ "eval_lens": [
+  56,
+  56,
+  56,
+  56,
+  56,
+  56,
+  56,
+  56,
+  56,
+  56
+ ],
+ "eval_mean_len": 56.0,
+ "eval_final_x": [
+  0.161,
+  0.125,
+  0.127,
+  0.144,
+  0.094,
+  -0.065,
+  0.092,
+  0.191,
+  0.164,
+  0.143
+ ],
+ "ctrl_dt": 0.2,
+ "gait_period": 1.0,
+ "default_pose": "zero",
+ "plant": {
+  "version": 2,
+  "move_overlap": 1.05,
+  "max_speed_dps": 300.0,
+  "quantize_deg": 1,
+  "obs_q": "commanded"
+ },
+ "obs_dim": 74,
+ "obs_layout": {
+  "q": [
+   0,
+   20
+  ],
+  "prev_action": [
+   20,
+   40
+  ],
+  "gravity": [
+   40,
+   43
+  ],
+  "command": [
+   43,
+   46
+  ],
+  "phase": [
+   46,
+   48
+  ],
+  "target": [
+   48,
+   68
+  ],
+  "acc": [
+   68,
+   71
+  ],
+  "acc_prev": [
+   71,
+   74
+  ]
+ },
+ "net": "scaled-tanh-v1",
+ "push_warmup_min": 0.0,
+ "act_mask": [
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0
+ ],
+ "act_scale": 0.2,
+ "success": 0.9,
+ "baseline_success": 0.9,
+ "ref_source": "actions/BackStand.ubx",
+ "score": 0.8617,
+ "push_mean": 0.567,
+ "push_f50": 10.0,
+ "tilt_mean": 7.45,
+ "x_mean": 0.0,
+ "loop": "walk",
+ "gen": 15,
+ "push": {
+  "forces": [
+   6.0,
+   8.0,
+   10.0,
+   12.0,
+   14.0
+  ],
+  "steps": 5,
+  "survive": [
+   0.8333333333333334,
+   0.6666666666666666,
+   0.5,
+   0.4166666666666667,
+   0.4166666666666667
+  ],
+  "mean": 0.5666666666666667,
+  "f50": 10.0
+ },
+ "clean": {
+  "n": 8,
+  "survive": 1.0,
+  "x_mean": 0.0,
+  "x_std": 0.0,
+  "y_abs": 0.0,
+  "tilt_mean": 7.44676241191126,
+  "tilt_max": 9.972650037241385,
+  "torque": 0.24541088034305797,
+  "z_final": 0.21104517747243123,
+  "stand_time": 7.4
+ },
+ "name": "getup_back-walk-g15",
+ "run_id": "48897456818",
+ "run_url": "https://github.com/arthurson/ubtech-alpha2-urdf/actions/runs/48897456818",
+ "minutes": 60,
+ "path": "getup_back/getup_back-walk-g15",
+ "finished_at": "2026-12-12T00:25:40Z"
+}
