@@ -2046,7 +2046,7 @@ document.getElementById('file').addEventListener('change',function(ev){
 });
 // 內置 203 招（同 repo 一齊出街嗰啲）：manifest 拎清單，一按即播
 (function(){
-  fetch('../actions/manifest.json').then(function(r){
+  fetch('../actions/manifest.json',{cache:'no-cache'}).then(function(r){
     if(!r.ok) throw new Error('HTTP '+r.status);
     return r.json();
   }).then(function(m){

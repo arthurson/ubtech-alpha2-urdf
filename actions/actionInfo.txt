@@ -10,10 +10,8 @@
 1464835936010##ACT9##ACT9##1
 1464835936012##低頭##Lower head##1
 1464835936013##否定##Shake head##1
-1464835936015##後退##move_backward##1
 1464835936017##揮右手##Wave the right hand##1
 1464835936018##揮左手##Wave the left hand##1
-1464835936024##前進##move_forward##1
 1464835936026##思考##Thinking##1
 1464835936027##抬右手##Lift the right hand##1
 1464835936028##抬左手##Lift the left hand##1
@@ -113,8 +111,6 @@
 1496222140327##你要跟我走##avatar_you_are_coming_with_me##6
 1496222140329##阿凡達前進##avatar_move_forward##6
 1496222140334##揮右手##avatar_wave_right_hand##6
-1496222140335##開心##avatar_happy##6
-1496222140336##阿凡達站起##avatar_stand##6
 1496222140337##展臂式##arm_stretch##5
 1496222140338##左踢式##left_kick##5
 1496222140339##左腿騎馬式##left_leg_forward_horseriding##5
@@ -134,16 +130,6 @@
 1496222140431##阿凡達左轉##avatar_turn_left##6
 1496222140432##阿凡達左前轉##avatar_left_anterior_bolique##6
 1496222140433##阿凡達右前轉##avatar_right_anterior_bolique##6
-1496222150316##打招呼##avatar_hi##6
-1496222150317##賣萌##avatar_be_happy##6
-1496222150318##握手##avatar_shake_hand##6
-1496222150319##擁抱##avatar_hug##6
-1496222150320##擊拳##avatar_high_five##6
-1496222150322##我爲和平而來##avatar_i_come_in_peace##6
-1496222150323##稍息##avatar_at_ease##6
-1496222150324##你被炒了##avatar_you_are_fired##6
-1496222150325##我會回來的##avatar_i'll_be_back##6
-1496222150327##你要跟我走##avatar_you_are_coming_with_me##6
 1496222666158##黑貓警長##black cat sheriff##2
 1496223873017##聰明的一休##smart ikkyu##2
 1497596360378##好爸爸壞爸爸##good dad and bad dad##2
