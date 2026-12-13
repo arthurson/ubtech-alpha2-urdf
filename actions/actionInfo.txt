@@ -10,8 +10,10 @@
 1464835936010##ACT9##ACT9##1
 1464835936012##低頭##Lower head##1
 1464835936013##否定##Shake head##1
+1464835936015##後退##move_backward##1
 1464835936017##揮右手##Wave the right hand##1
 1464835936018##揮左手##Wave the left hand##1
+1464835936024##前進##move_forward##1
 1464835936026##思考##Thinking##1
 1464835936027##抬右手##Lift the right hand##1
 1464835936028##抬左手##Lift the left hand##1
@@ -21,10 +23,12 @@
 1464835936033##向右走##Turn right and walk##1
 1464835936034##向左轉頭##Turn head leftward##1
 1464835936035##向左走##Turn left and walk##1
+1464835936038##右擊拳##avatar_right_punch##6
 1464835936040##右移##Move rightward##1
 1464835936041##右轉##Turn right##1
 1464835936042##贊同##Agree##1
 1464835936043##眨眼##Blink##1
+1464835936044##左擊拳##avatar_left_punch##6
 1464835936046##左移##Move leftward##1
 1464835936047##左轉##Turn left##1
 1464835936048##舞蹈##Dance##1
@@ -35,6 +39,7 @@
 1464835936091##右抬腿##Right leg lift##1
 1464835936092##左抬頭##Raise head leftward##1
 1464835936093##左抬腿##Left leg lift##1
+1464835936103##蹲下站起##squat_and_stand_up##1
 1464835936105##抬雙手##Lift both hands##1
 1464835936108##A secret life##A secret life##2
 1464835936109##get up##get up##2
@@ -53,6 +58,7 @@
 1464835936128##The mouse, the frog, and the eagle##The mouse, the frog, and the eagle##3
 1464835936129##Trojan horse##Trojan horse##3
 1464835936160##蹲下##Squat##1
+1464835936161##蹲下##avatar_squat##6
 1466392694011##鈴兒響叮噹##jingle bells##2
 1466392694013##倫敦大橋垮下來##london bridge is falling down##2
 1466392694018##一閃一閃亮晶晶##twinkle twinkle little star##2
@@ -93,10 +99,69 @@
 1496218328201##猴哥##monkey brother##2
 1496218474326##葫蘆娃##calabash baby##2
 1496218581505##喜羊羊與灰太狼##pleasant goat and big wolf##2
+1496222140316##打招呼##avatar_hi##6
+1496222140317##賣萌##avatar_be_happy##6
+1496222140318##握手##avatar_shake_hand##6
+1496222140319##擁抱##avatar_hug##6
+1496222140320##擊拳##avatar_high_five##6
+1496222140321##碰碰拳頭##avatar_fist_bump##6
+1496222140322##我爲和平而來##avatar_i_come_in_peace##6
+1496222140323##稍息##avatar_at_ease##6
+1496222140324##你被炒了##avatar_you_are_fired##6
+1496222140325##我會回來的##avatar_i_will_be_back##6
+1496222140326##你被終結了##avatar_you_are_terminated##6
+1496222140327##你要跟我走##avatar_you_are_coming_with_me##6
+1496222140329##阿凡達前進##avatar_move_forward##6
+1496222140334##揮右手##avatar_wave_right_hand##6
+1496222140335##開心##avatar_happy##6
+1496222140336##阿凡達站起##avatar_stand##6
+1496222140337##展臂式##arm_stretch##5
+1496222140338##左踢式##left_kick##5
+1496222140339##左腿騎馬式##left_leg_forward_horseriding##5
+1496222140340##左腿伸展式##left_leg_stretch##5
+1496222140341##左側腰踢腿式##left_side_bow_with_right_leg_kick##5
+1496222140342##左腰伸展式##left_waist_stretch##5
+1496222140343##金雞獨立##one_foot_standing##5
+1496222140344##右踢式##right_kick##5
+1496222140345##右腿騎馬式##right_leg_forward_horseriding##5
+1496222140346##右腿伸展式##right_leg_stretch##5
+1496222140347##右側腰踢腿式##right_side_bow_with_left_leg_kick##5
+1496222140348##右腰伸展式##right_waist_stretch##5
+1496222140349##敬禮式##salute##5
+1496222140350##蹲式##squat_pose##5
+1496222140351##前伸展式##stretch_forward##5
+1496222140430##阿凡達右轉##avatar_turn_right##6
+1496222140431##阿凡達左轉##avatar_turn_left##6
+1496222140432##阿凡達左前轉##avatar_left_anterior_bolique##6
+1496222140433##阿凡達右前轉##avatar_right_anterior_bolique##6
+1496222150316##打招呼##avatar_hi##6
+1496222150317##賣萌##avatar_be_happy##6
+1496222150318##握手##avatar_shake_hand##6
+1496222150319##擁抱##avatar_hug##6
+1496222150320##擊拳##avatar_high_five##6
+1496222150322##我爲和平而來##avatar_i_come_in_peace##6
+1496222150323##稍息##avatar_at_ease##6
+1496222150324##你被炒了##avatar_you_are_fired##6
+1496222150325##我會回來的##avatar_i'll_be_back##6
+1496222150327##你要跟我走##avatar_you_are_coming_with_me##6
 1496222666158##黑貓警長##black cat sheriff##2
 1496223873017##聰明的一休##smart ikkyu##2
 1497596360378##好爸爸壞爸爸##good dad and bad dad##2
 1497601531838##爸爸去哪兒(動作版）##where is dad##2
+1502431211644##感覺身體被掏空##avatar_exhausted##6
+1504072789051##今晚盛裝出席##all-decked-out-tonight##2
+1504072789052##商務自由##business-freedom##2
+1504072789053##永恆與更多##eternity_and_more##2
+1504072789054##生日快樂##happy_birthday##2
+1504072789055##快樂提升##happy_uplifting##2
+1504072789056##亢奮##hyper##2
+1504072789057##叮叮噹##jingle_bells##2
+1504072789058##躺下來##lay-it-down##2
+1504072789059##柔和##mellow##2
+1504072789060##沒有時間的遊戲##no-time-for-games##2
+1504072789061##聖誕快樂##we_wish_you_a_merry_christmas##2
+1504072789062##生活的時刻##live_the_moment##2
+1504072789063##時髦的房子跳舞##funky-house-dance##2
 1508999477476##向左轉##turn left##basic
 1508999547240##向左移動##move left##basic
 1508999590337##左踢腿##left kick##basic
