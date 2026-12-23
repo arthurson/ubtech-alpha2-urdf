@@ -11,9 +11,9 @@
   q_init_deg − pc_init_angle（FK 同零位共用同一套），可直接改並即時更新 FK／畫面，
   唔會寫入模型；播放列（播／停／循環／靜音／0.5x–2x／拖軸 seek）；多 track
   播放序；配樂跟真機獨立 clock。
-- 腳部錨定（預設開）：支撐腳＝較低 sole（2cm 遲滯）、pitch 跟支撐腳、roll 鏡像
+- 腳部錨定（預設關）：支撐腳＝較低 sole（2cm 遲滯）、pitch 跟支撐腳、roll 鏡像
   外傾抵銷／否則跟最平嗰隻、最低鞋底角貼地（唔插地）；播片平滑，seek／拖軸即到。
-- 質心標記（預設開；橙點＋投影線＋地面錐，跟參考 viewer）；數據驅動世界位移（腳鎖：貼地腳
+- 質心標記（預設關；頂部「質心」掣開關；橙點＋投影線＋地面錐，跟參考 viewer）；物理模擬預設開（開頁自動載入 MuJoCo，頂部「物理」掣可切返純運動學）；數據驅動世界位移（腳鎖：貼地腳
   身框飄移 → 機身郁，轉身 45° 校準按腳部活動量分佈）；FrontStand／BackStand 瞓低
   起身（活動量帶動）；IK（頂部掣，預設開，拖手／腳藍點，LM 阻尼最小二乘＋多起點；拖綠點＝
   拖身體：雙腳釘地，拖骨盆前後左右／Shift＋拖升降／Alt＋拖鞠躬側傾，雙腿自動解 IK，
@@ -33,6 +33,7 @@
   清單見 `actions/manifest.json`（`make_manifest.py` 生）。慢鏡模式音樂會
   照比例慢（browser 有上下限，極端值未必跟足，1x 對同步最準）。
 - 無後端、無 build step：`fk-params.js`（URDF FK 參數）＋`ubx-parse.js`（`.ubx` 解析）＋`vendor/three.min.js`＋`vendor/OBJLoader.js`＋`vendor/OrbitControls.js`＋本檔掟埋同一目錄就得。
+- 介面叫 **URDF 播放器／URDF Player**，跟 Open Alpha2 統一介面：同一套 design tokens（`--font-sans` 雙語字體、光／暗色、圓角／間距／字級、focus ring）、按鍵階級（Primary／`.secondary`／`.toggle-btn`＋`aria-pressed`）、callout 提示樣式；頂欄有語言、光暗同全螢幕掣（原生 Fullscreen API，唔支援時用 `body.page-fs-fallback`，同 Open Alpha2 一致）。預設狀態：錨定／質心關，IK／物理開。內嵌喺 Open Alpha2 工具箱（`installer/index.html`）時用 `postMessage` 雙向同步語言／光暗：接收 `{type:'ua-ui',lang,theme}`，自己切換就回傳 `{type:'ubx-ui',lang,theme}`；localStorage 仍然用 `ubx_lang`／`ubx_theme`。
 - `tools/test-action.ubx` 係內置 3 格 sample（同 `tools/make_test_ubx.py` 生出嚟嗰個一模一樣）。
 
 ## GitHub Pages 發佈
